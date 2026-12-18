@@ -15,18 +15,20 @@
   },
   "files": [
     "dist",
-    "dist/cli",
     "LICENSE",
     "LICENSE-APACHE2.0",
+    "LICENSE-MIT",
     "README.md",
     "RULES.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsc && node ./scripts/copy-assets.mjs && node ./scripts/verify-assets.mjs",
     "copy:assets": "node ./scripts/copy-assets.mjs",
-    "test:all": "ts-node test-all-rules.ts",
+    "test": "npm run build && npm run test:security",
     "test:security": "ts-node tests/security-regression.ts",
+    "test:chains": "ts-node test-all-chains.ts",
     "test:pack": "npm pack --dry-run",
     "prepublishOnly": "npm run build"
   },
@@ -42,5 +44,26 @@
     "ts-node": "^10.9.2",
     "@types/node": "^20.11.30"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk.git"
+  },
+  "homepage": "https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk#readme",
+  "bugs": {
+    "url": "https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk/issues"
+  },
+  "keywords": [
+    "zero-knowledge",
+    "zk-snark",
+    "groth16",
+    "circom",
+    "eligibility",
+    "web3",
+    "ethereum",
+    "sdk"
+  ]
 }
