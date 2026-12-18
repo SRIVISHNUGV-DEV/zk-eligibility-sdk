@@ -46,3 +46,9 @@ Thumbs.db
 *.swo
 *~
 *.tgz
+
+# Compiled output must never be committed under src/
+src/**/*.js
+src/**/*.js.map
+src/**/*.d.ts.map
+!src/circuits/**/*.js

@@ -1,0 +1,30 @@
+# Contributing
+
+Thanks for your interest in contributing.
+
+## Development setup
+
+```bash
+npm ci
+npm run build          # tsc + copy/verify circuit assets
+npm run test:security  # offline regression tests (no RPC key needed)
+node dist/cli/index.js list-rules
+```
+
+`npm run test:chains` exercises live chains and needs `ALCHEMY_API_KEY`.
+
+## Ground rules
+
+- **Circuit changes are breaking.** Changing a `.circom` file requires
+  recompiling wasm/zkey/verification key, regenerating the Solidity
+  verifier, updating `src/circuits/manifest.json` hashes, and calling
+  out the trusted-setup implications in the PR description.
+- **No security claim without a test.** If a PR touches proof
+  generation/verification, public signals, or the gate contract, add a
+  case to `tests/security-regression.ts`.
+- Keep PRs small and reviewable; one concern per PR.
+- Documentation changes should describe current behaviour only.
+
+## Reporting security issues
+
+Do not open a public issue. See [SECURITY.md](./SECURITY.md).

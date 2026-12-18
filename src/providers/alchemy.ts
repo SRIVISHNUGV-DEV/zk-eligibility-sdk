@@ -214,8 +214,7 @@ export async function getFirstOutboundTxBlock(
     const data = await requestWithRetry(chainId, payload);
     return parseTransferBlockHex(data);
   } catch (err) {
-    console.error("Alchemy API error:", err);
-    return null;
+    throw new Error(`RPC_ERROR: failed to fetch first outbound tx block: ${String((err as any)?.message || err)}`);
   }
 }
 
@@ -249,8 +248,7 @@ export async function getLastOutboundTxBlock(
     const data = await requestWithRetry(chainId, payload);
     return parseTransferBlockHex(data);
   } catch (err) {
-    console.error("Alchemy API error:", err);
-    return null;
+    throw new Error(`RPC_ERROR: failed to fetch last outbound tx block: ${String((err as any)?.message || err)}`);
   }
 }
 
@@ -262,28 +260,41 @@ export async function getTotalOutboundTxCount(
     return null;
   }
 
-  const payload = {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "alchemy_getAssetTransfers",
-    params: [
-      {
+  // alchemy_getAssetTransfers returns at most 1000 transfers per page;
+  // paginate via pageKey so counts above 1000 (MIN_ACTIVITY allows up
+  // to 100_000) are not silently truncated.
+  const MAX_COUNT = 100_001;
+  let total = 0;
+  let pageKey: string | undefined;
+
+  try {
+    while (total < MAX_COUNT) {
+      const params: Record<string, unknown> = {
         fromAddress: address,
         category: ["external", "internal"],
         order: "asc",
         maxCount: "0x3e8",
-      },
-    ],
-  };
+      };
+      if (pageKey) params.pageKey = pageKey;
 
-  try {
-    const data = await requestWithRetry(chainId, payload);
-    const transfers = data?.result?.transfers;
-    if (!Array.isArray(transfers)) return 0;
-    return Math.min(transfers.length, 1000);
+      const data = await requestWithRetry(chainId, {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "alchemy_getAssetTransfers",
+        params: [params],
+      });
+
+      const transfers = data?.result?.transfers;
+      if (!Array.isArray(transfers)) {
+        throw new Error("malformed alchemy_getAssetTransfers response");
+      }
+      total += transfers.length;
+      pageKey = data?.result?.pageKey;
+      if (!pageKey || transfers.length === 0) break;
+    }
+    return Math.min(total, MAX_COUNT);
   } catch (err) {
-    console.error("Alchemy API error:", err);
-    return null;
+    throw new Error(`RPC_ERROR: failed to fetch outbound tx count: ${String((err as any)?.message || err)}`);
   }
 }
 
@@ -318,7 +329,6 @@ export async function getFirstTokenTransferInBlock(
     const data = await requestWithRetry(chainId, payload);
     return parseTransferBlockHex(data);
   } catch (err) {
-    console.error("ALCHEMY_TOKEN_TRANSFER_QUERY_FAILED", err);
-    return null;
+    throw new Error(`RPC_ERROR: failed to fetch first token transfer block: ${String((err as any)?.message || err)}`);
   }
 }

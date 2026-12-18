@@ -29,7 +29,7 @@ async function main() {
 
       case "submit":
         // Submit a proof on-chain (requires PROVIDER_URL and PRIVATE_KEY in env)
-        // Usage: zkesdk submit <RULE_NAME_OR_ID> <proof.json> <public.json> <GATE_ADDRESS> [nonce] [expiryBlock]
+        // Usage: zke submit <RULE_NAME_OR_ID> <proof.json> <public.json> <GATE_ADDRESS> [nonce] [expiryBlock]
         const { submitCommand } = await import('./commands/submit');
         await submitCommand(args);
         break;
@@ -51,23 +51,26 @@ function printHelp() {
 ZK Eligibility SDK CLI
 
 Usage:
-  npx zkesdk list-rules
+  npx zke list-rules
 
-  npx zkesdk prove <RULE_ID> <WALLET> "<PARAMS_JSON>"
+  npx zke prove <RULE_ID> <WALLET> "<PARAMS_JSON>"
     Example:
-      zkesdk prove MIN_ACTIVITY 0xabc "{\\"minTx\\":10}"
+      zke prove MIN_ACTIVITY 0xabc "{\\"minTx\\":10}"
 
-  npx zkesdk onboard <WALLET> <params.json | inline JSON>
+  npx zke onboard <WALLET> <params.json | inline JSON>
     Example:
-      zkesdk onboard 0xabc "./onboard-params.json"
+      zke onboard 0xabc "./onboard-params.json"
 
-  npx zkesdk verify <RULE_ID> <proof.json> <public.json>
+  npx zke verify <RULE_ID> <proof.json> <public.json>
+
+  npx zke submit <RULE_ID> <proof.json> <public.json> <GATE_ADDRESS> [nonce] [expiryBlock]
 
 Commands:
   list-rules     List all supported eligibility rules
   prove          Generate a zero-knowledge proof
   onboard        Run all rules and return onboarding decision
   verify         Verify a proof (off-chain)
+  submit         Submit a proof on-chain (needs PROVIDER_URL + PRIVATE_KEY)
 
 Notes:
   - PARAMS_JSON must be valid JSON
