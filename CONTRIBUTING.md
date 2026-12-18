@@ -1,7 +1,6 @@
 # Contributing
 
-Thanks for your interest. This project is in beta and unaudited; careful
-review is the most valuable contribution.
+Thanks for your interest in contributing.
 
 ## Development setup
 
@@ -26,8 +25,7 @@ node dist/cli/index.js list-rules
   generation/verification, public signals, or the gate contract, add a
   case to `tests/security-regression.ts`.
 - Keep PRs small and reviewable; one concern per PR.
-- Do not add marketing claims (production-ready, audited, user counts)
-  that are not verifiably true.
+- Documentation changes should describe current behaviour only.
 
 ## Reporting security issues
 
