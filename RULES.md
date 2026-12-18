@@ -2,10 +2,11 @@
 
 **This document defines all eligibility rules supported by the ZK Eligibility SDK.**
 
-Each rule is independently verifiable, privacy-preserving, and composable with other rules.
+Each rule produces an independently verifiable proof and can be combined
+with other rules at the application layer.
 
-All rules are deterministic:
-the same inputs always produce the same proof and public signals.
+For a given witness, the public signals are fixed. Proof generation
+itself is randomized, as Groth16 proving normally is.
 
 ---
 
@@ -18,7 +19,10 @@ All rules follow the same cryptographic pattern:
 3. **ZK proof** is computed using witness + constraints
 4. **Minimal public signals** are revealed (minimal public signals -> 1-4 values per rule)
 
-**Key insight:** Transaction history, exact metrics, and identifiers are never revealed—only eligibility status.
+The public signals contain only the rule result. The wallet address and
+the RPC queries used to build the witness are visible to the RPC
+provider, and circuit inputs are private, so a proof alone does not
+bind to a wallet or threshold (see SECURITY.md).
 
 ### Rule Identifiers (Rule IDs)
 
@@ -92,7 +96,6 @@ npx zke prove WALLET_AGE 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 "{\"threshol
 
 ### Use Cases
 
-✅ Sybil resistance (new wallets spam)  
 ✅ Legacy user eligibility (early Ethereum participants)  
 ✅ Loyalty tiers (long-term community members)  
 ✅ Governance access (established accounts only)  
@@ -161,7 +164,6 @@ npx zke prove MIN_ACTIVITY 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{"minTx":
 
 ### Use Cases
 
-✅ Sybil resistance (filter one-time accounts)  
 ✅ Activity-based gating (active users only)  
 ✅ Airdrop eligibility (engaged community)  
 ✅ Bot detection (humans have patterns)  
@@ -374,7 +376,6 @@ npx zke prove ACTIVITY_CLASS 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{}'
 
 ✅ Reputation tiers (tier-based rewards)  
 ✅ Fair distribution (prevent whales from dominating)  
-✅ Anti-sybil heuristics (filter inactive accounts)  
 ✅ Matchmaking (pair users of similar activity)  
 
 ### When NOT to Use
@@ -472,19 +473,11 @@ Public signals are simple arrays:
 
 ---
 
-## Version Guarantees
+## Versioning
 
-### v1.x Locked
-
-🔒 These will **never change** in v1.x:
-- Rule definitions
-- Constraint systems
-- Proof format
-- Public signal layout
-
-### Breaking Changes → v2.0
-
-Any change to rules or constraints triggers a major version bump.
+This is a pre-1.0 beta. Rule definitions, constraint systems, proof
+format, and public signal layout may change between beta releases.
+Breaking changes are noted in [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
