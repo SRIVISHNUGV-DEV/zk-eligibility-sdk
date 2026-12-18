@@ -36,14 +36,21 @@ async function main() {
 
       case "--help":
       case "-h":
+      case undefined:
+        printHelp();
+        break;
+
       default:
         printHelp();
-        process.exit(command ? 1 : 0);
+        process.exitCode = 1;
     }
   } catch (err: any) {
     console.error("❌ CLI Error:", err.message ?? err);
     process.exit(1);
   }
+  // snarkjs/ffjavascript worker threads otherwise keep the CLI alive
+  // after proving or verifying.
+  process.exit(process.exitCode ?? 0);
 }
 
 function printHelp() {
