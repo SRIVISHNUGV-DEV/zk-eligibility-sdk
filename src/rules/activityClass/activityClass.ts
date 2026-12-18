@@ -43,8 +43,10 @@ export async function proveActivityClass(
   }
 
   // 4. Prepare circuit input
+  // Circuit comparators are 16-bit; cap above the top band (>=500)
+  // so large counts still classify instead of breaking the witness.
   const zkInput = {
-    tx_count: txCount
+    tx_count: Math.min(txCount, 65_535)
   };
 
   // 5. Generate proof
