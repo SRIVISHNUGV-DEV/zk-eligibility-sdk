@@ -16,8 +16,6 @@
   "files": [
     "dist",
     "LICENSE",
-    "LICENSE-APACHE2.0",
-    "LICENSE-MIT",
     "README.md",
     "RULES.md",
     "SECURITY.md",
@@ -44,7 +42,7 @@
     "ts-node": "^10.9.2",
     "@types/node": "^20.11.30"
   },
-  "license": "Apache-2.0",
+  "license": "MIT",
   "engines": {
     "node": ">=18"
   },
