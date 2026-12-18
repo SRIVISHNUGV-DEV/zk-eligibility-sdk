@@ -3,7 +3,7 @@
 [![CI](https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk/actions/workflows/ci.yml)
 
 [![npm](https://img.shields.io/npm/v/zk-eligibility-sdk)](https://www.npmjs.com/package/zk-eligibility-sdk)
-[![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue)](./LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
 
 > **Status: beta (`1.0.0-beta.9`), unaudited.** Circuit inputs are private, so a proof alone does not bind to a specific wallet or threshold — read [SECURITY.md](./SECURITY.md) before integrating. Do not use as the sole gate for value-bearing decisions.
 
@@ -390,33 +390,7 @@ A: Proof generation happens off-chain. Verification happens on-chain. This is by
 
 ## License
 
-This project uses a **dual licensing model**:
-
-### 📄 Apache 2.0 License
-The following components are licensed under **Apache License 2.0**:
-- SDK source code (`src/` directory)
-- ZK circuits (`src/circuits/` directory)
-- CLI tooling (`src/cli/` directory)
-- Test infrastructure (`tests/` directory)
-- Documentation (README.md, RULES.md, SECURITY.md)
-
-**Use case:** Open-source usage, commercial integration, derivative works  
-**Requirement:** Include Apache 2.0 license and provide attribution
-
-### 📝 MIT License
-The following components are licensed under **MIT License**:
-- Smart contracts (`contracts/` directory)
-
-**Use case:** Contract deployment, integration with verifiers, modification and distribution  
-**Requirement:** Include MIT license and provide attribution
-
-### How to Use
-
-- **Using the SDK for eligibility checking?** → Apache 2.0 applies. Include `LICENSE-APACHE2.0`.
-- **Deploying smart contracts?** → MIT applies. Include `LICENSE-MIT`.
-- **Using both?** → Both licenses apply to their respective components.
-
-See [LICENSE](./LICENSE), [LICENSE-APACHE2.0](./LICENSE-APACHE2.0), and [LICENSE-MIT](./LICENSE-MIT) for full license texts.
+MIT. See [LICENSE](./LICENSE).
 
 ---
 
