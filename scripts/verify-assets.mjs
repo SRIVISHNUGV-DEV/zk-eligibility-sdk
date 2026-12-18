@@ -1,4 +1,5 @@
 import fs from "fs";
+import crypto from "crypto";
 import path from "path";
 
 const requiredFiles = [
@@ -16,6 +17,23 @@ if (fs.existsSync(manifest)) {
       requiredFiles.push(path.resolve("dist", "circuits", dir, `${lower}_final.zkey`));
       requiredFiles.push(path.resolve("dist", "circuits", dir, "verification_key.json"));
       requiredFiles.push(path.resolve("dist", "circuits", dir, `${lower}_js`, `${lower}.wasm`));
+      if (typeof circom === "string") {
+        requiredFiles.push(path.resolve("dist", "circuits", circom));
+      }
+      // Manifest hashes must match the shipped artifacts.
+      const hashes = [
+        [path.resolve("dist", "circuits", dir, `${lower}_js`, `${lower}.wasm`), parsed[ruleId]?.wasmHash],
+        [path.resolve("dist", "circuits", dir, `${lower}_final.zkey`), parsed[ruleId]?.zkeyHash],
+        [path.resolve("dist", "circuits", dir, "verification_key.json"), parsed[ruleId]?.verificationKeyHash],
+      ];
+      for (const [file, expected] of hashes) {
+        if (typeof expected === "string" && fs.existsSync(file)) {
+          const actual = "sha256:" + crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+          if (actual !== expected.toLowerCase()) {
+            throw new Error(`Circuit asset hash mismatch: ${file}`);
+          }
+        }
+      }
     }
   }
 }
