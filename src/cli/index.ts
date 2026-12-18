@@ -63,11 +63,14 @@ Usage:
 
   npx zkesdk verify <RULE_ID> <proof.json> <public.json>
 
+  npx zkesdk submit <RULE_ID> <proof.json> <public.json> <GATE_ADDRESS> [nonce] [expiryBlock]
+
 Commands:
   list-rules     List all supported eligibility rules
   prove          Generate a zero-knowledge proof
   onboard        Run all rules and return onboarding decision
   verify         Verify a proof (off-chain)
+  submit         Submit a proof on-chain (needs PROVIDER_URL + PRIVATE_KEY)
 
 Notes:
   - PARAMS_JSON must be valid JSON
