@@ -51,7 +51,7 @@ Cryptographically prove that a wallet's first outbound transaction occurred befo
 
 ### Statement Proven
 ```
-The wallet's first outbound transaction block < thresholdBlock
+The wallet's first outbound transaction block <= thresholdBlock
 ```
 
 ### Public Signals
@@ -136,7 +136,7 @@ Wallet's outbound transaction count >= minTx
 - ✅ Recipient addresses
 
 ### Edge Cases Handled
-- `minTx > chain's total transactions` → rejected
+- `minTx > 100_000` → `PARAM_OUT_OF_RANGE`
 - `minTx = 0` → always true (rejected as pointless)
 - Contract wallets with high tx counts → processed normally
 
@@ -205,7 +205,7 @@ Current block - Last outbound tx block >= cooldownBlocks
 
 ### Edge Cases Handled
 - Wallets with no Outbound transactions -> rule fails by default
-- `cooldownBlocks > chain age` → `isValid = 0`
+- `cooldownBlocks > current block` → `PARAM_OUT_OF_RANGE`
 - Block reorgs → latest canonical state
 
 ### EXAMPLE API USAGE
@@ -468,7 +468,7 @@ Public signals are simple arrays:
 ```json
 ["0"]  // isValid = 0 (not eligible)
 ["1"]  // isValid = 1 (eligible)
-["2"]  // classId = 2 (medium activity)
+["0", "0", "1", "0"]  // ACTIVITY_CLASS one-hot: classId = 2
 ```
 
 ---
