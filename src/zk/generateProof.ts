@@ -21,14 +21,18 @@ class Semaphore {
       this.current++;
       return;
     }
+    // Slot is handed off directly by release(); do not increment here,
+    // or a new caller can steal the freed slot and exceed max.
     await new Promise<void>((resolve) => this.queue.push(resolve));
-    this.current++;
   }
 
   release(): void {
-    this.current = Math.max(0, this.current - 1);
     const next = this.queue.shift();
-    if (next) next();
+    if (next) {
+      next(); // ownership of this slot transfers to the waiter
+      return;
+    }
+    this.current = Math.max(0, this.current - 1);
   }
 }
 
