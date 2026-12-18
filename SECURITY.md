@@ -172,8 +172,8 @@ SDK's main known limitation.
 ### What We Validate
 
 ✅ **Range checks**
-- `minTx` cannot exceed chain's total transactions
-- `cooldownBlocks` cannot exceed chain age
+- `minTx` cannot exceed 100,000
+- `cooldownBlocks` cannot exceed the current block number
 - Block numbers fit in 64 bits
 
 ✅ **Sanity checks**
