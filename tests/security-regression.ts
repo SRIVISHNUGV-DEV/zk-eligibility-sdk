@@ -79,9 +79,17 @@ function testPublicSignalsEligibility(): void {
 }
 
 async function testVerifyProofRejectsFalseStatementSignals(): Promise<void> {
-  const res = await verifyProof("MIN_ACTIVITY", {}, ["0"]);
-  assert.equal(res.isValid, false);
-  if (!res.isValid) assert.equal(res.reason, ErrorCode.PROOF_OUTPUT_FALSE);
+  // Every boolean rule emits one public signal; ACTIVITY_CLASS emits 4.
+  for (const rule of ["WALLET_AGE", "MIN_ACTIVITY", "COOLDOWN", "TOKEN_HOLD"]) {
+    const res = await verifyProof(rule, {}, ["0"]);
+    assert.equal(res.isValid, false, rule);
+    if (!res.isValid) assert.equal(res.reason, ErrorCode.PROOF_OUTPUT_FALSE, rule);
+  }
+  for (const signals of [["0", "0", "0", "0"], ["1", "1", "0", "0"], ["2", "0", "0", "0"]]) {
+    const res = await verifyProof("ACTIVITY_CLASS", {}, signals);
+    assert.equal(res.isValid, false, signals.join(","));
+    if (!res.isValid) assert.equal(res.reason, ErrorCode.PROOF_OUTPUT_FALSE);
+  }
 }
 
 function testToSolidityProofConversion(): void {
