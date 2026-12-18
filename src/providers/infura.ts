@@ -1,5 +1,6 @@
 import { ethers } from "ethers";
 import type { Provider } from "./types";
+import { archiveStateError, isArchiveStateError } from "./rpcErrors";
 
 const SUPPORTED_CHAINS: Record<number, string> = {
   1: "mainnet",
@@ -19,6 +20,10 @@ export interface InfuraOptions {
   apiKey?: string;
   fetchFn?: typeof fetch;
   rpcUrl?: string;
+  /** First block scanned for token transfers. Default 0 (genesis);
+   *  set to the token deployment block to bound the scan. Falls back
+   *  to INFURA_TOKEN_SCAN_FROM_BLOCK. */
+  tokenScanFromBlock?: number;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -83,10 +88,20 @@ export function createInfuraProvider(options: InfuraOptions = {}): Provider {
 
   function wrap<T>(label: string, fn: () => Promise<T>): Promise<T> {
     return fn().catch((err) => {
-      throw new Error(
-        `RPC_ERROR: failed to fetch ${label}: ${String((err as any)?.message || err)}`
-      );
+      const msg = String((err as any)?.message || err);
+      if (msg.startsWith("RPC_ERROR:")) throw err;
+      throw new Error(`RPC_ERROR: failed to fetch ${label}: ${msg}`);
     });
+  }
+
+  function tokenScanStart(): number {
+    const raw = options.tokenScanFromBlock ?? process.env.INFURA_TOKEN_SCAN_FROM_BLOCK;
+    if (raw === undefined || raw === "") return 0;
+    const n = typeof raw === "number" ? raw : Number(raw);
+    if (!Number.isInteger(n) || n < 0) {
+      throw new Error(`Invalid token scan start block: ${String(raw)}`);
+    }
+    return n;
   }
 
   async function currentBlock(chainId: number): Promise<number> {
@@ -99,7 +114,14 @@ export function createInfuraProvider(options: InfuraOptions = {}): Provider {
     block: number | "latest"
   ): Promise<number> {
     const tag = block === "latest" ? "latest" : "0x" + block.toString(16);
-    return parseInt(await rpc(chainId, "eth_getTransactionCount", [address, tag]), 16);
+    try {
+      return parseInt(await rpc(chainId, "eth_getTransactionCount", [address, tag]), 16);
+    } catch (err) {
+      if (block !== "latest" && isArchiveStateError(err)) {
+        throw archiveStateError("historical account nonce", err);
+      }
+      throw err;
+    }
   }
 
   // Smallest block B in [0, latest] with nonceAt(B) >= target.
@@ -173,7 +195,7 @@ export function createInfuraProvider(options: InfuraOptions = {}): Provider {
         ];
         let best: number | null = null;
         for (const { topics } of filters) {
-          let from = 0;
+          let from = tokenScanStart();
           let chunk = 500_000;
           while (from <= latest) {
             const to = Math.min(from + chunk - 1, latest);
