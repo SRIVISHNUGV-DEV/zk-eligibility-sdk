@@ -7,6 +7,9 @@ import { ethers } from "ethers";
 import { proveTokenHold } from "../src/rules/tokenHold/tokenHold";
 import { ErrorCode } from "../src/types/ErrorCode";
 import { submitCommand } from "../src/cli/commands/submit";
+import { publicSignalsAssertEligibility, verifyProof } from "../src/sdk/verifyProof";
+import { toSolidityProof } from "../src/sdk/eth";
+import { executeRule } from "../src/sdk/executeRule";
 
 async function testInvalidTokenAddressRejected(): Promise<void> {
   const res = await proveTokenHold("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", {
@@ -63,10 +66,54 @@ function testEligibilityGateReplayGuardsPresent(): void {
   assert.match(source, /if \(expiryBlock > block\.number \+ MAX_PROOF_LIFETIME\) revert ExpiryTooFar\(\);/);
 }
 
+function testPublicSignalsEligibility(): void {
+  // A proof of a FALSE statement verifies cryptographically with
+  // signals ["0"]; it must never count as eligibility.
+  assert.equal(publicSignalsAssertEligibility(["1"]), true);
+  assert.equal(publicSignalsAssertEligibility(["0"]), false);
+  assert.equal(publicSignalsAssertEligibility([]), false);
+  assert.equal(publicSignalsAssertEligibility(["0", "1", "0", "0"]), true);
+  assert.equal(publicSignalsAssertEligibility(["1", "1", "0", "0"]), false);
+  assert.equal(publicSignalsAssertEligibility(["2"]), false);
+  assert.equal(publicSignalsAssertEligibility("1"), false);
+}
+
+async function testVerifyProofRejectsFalseStatementSignals(): Promise<void> {
+  const res = await verifyProof("MIN_ACTIVITY", {}, ["0"]);
+  assert.equal(res.isValid, false);
+  if (!res.isValid) assert.equal(res.reason, ErrorCode.PROOF_OUTPUT_FALSE);
+}
+
+function testToSolidityProofConversion(): void {
+  const snark = { pi_a: ["1", "2", "1"], pi_b: [["3", "4"], ["5", "6"], ["1", "0"]], pi_c: ["7", "8", "1"] };
+  const sol = toSolidityProof(snark);
+  assert.deepEqual(sol.a, ["1", "2"]);
+  assert.deepEqual(sol.b, [["4", "3"], ["6", "5"]]); // pi_b swap
+  assert.deepEqual(sol.c, ["7", "8"]);
+  assert.throws(() => toSolidityProof({ nope: true }), /Invalid proof/);
+}
+
+async function testUnknownRuleReturnsInvalidParams(): Promise<void> {
+  const res = await executeRule("UNKNOWN" as any, "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", {});
+  assert.equal(res.isValid, false);
+  if (!res.isValid) assert.equal(res.reason, ErrorCode.INVALID_PARAMS);
+}
+
+function testGateChecksEligibleSignals(): void {
+  const source = fs.readFileSync(path.resolve("contracts", "gate", "EligibilityGate.sol"), "utf-8");
+  assert.match(source, /_signalsAssertEligibility\(publicSignals\)/);
+  assert.match(source, /revert InvalidPublicSignals\(\);/);
+}
+
 async function main(): Promise<void> {
   await testInvalidTokenAddressRejected();
   await testSubmitCommandRejectsInvalidNonceAndExpiry();
   testEligibilityGateReplayGuardsPresent();
+  testPublicSignalsEligibility();
+  await testVerifyProofRejectsFalseStatementSignals();
+  testToSolidityProofConversion();
+  await testUnknownRuleReturnsInvalidParams();
+  testGateChecksEligibleSignals();
   console.log("security-regression: all checks passed");
 }
 
