@@ -2,10 +2,11 @@
 
 **This document defines all eligibility rules supported by the ZK Eligibility SDK.**
 
-Each rule is independently verifiable, privacy-preserving, and composable with other rules.
+Each rule produces an independently verifiable proof and can be combined
+with other rules at the application layer.
 
-All rules are deterministic:
-the same inputs always produce the same proof and public signals.
+For a given witness, the public signals are fixed. Proof generation
+itself is randomized, as Groth16 proving normally is.
 
 ---
 
@@ -18,7 +19,10 @@ All rules follow the same cryptographic pattern:
 3. **ZK proof** is computed using witness + constraints
 4. **Minimal public signals** are revealed (minimal public signals -> 1-4 values per rule)
 
-**Key insight:** Transaction history, exact metrics, and identifiers are never revealed—only eligibility status.
+The public signals contain only the rule result. The wallet address and
+the RPC queries used to build the witness are visible to the RPC
+provider, and circuit inputs are private, so a proof alone does not
+bind to a wallet or threshold (see SECURITY.md).
 
 ### Rule Identifiers (Rule IDs)
 
@@ -47,7 +51,7 @@ Cryptographically prove that a wallet's first outbound transaction occurred befo
 
 ### Statement Proven
 ```
-The wallet's first outbound transaction block < thresholdBlock
+The wallet's first outbound transaction block <= thresholdBlock
 ```
 
 ### Public Signals
@@ -92,7 +96,6 @@ npx zke prove WALLET_AGE 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 "{\"threshol
 
 ### Use Cases
 
-✅ Sybil resistance (new wallets spam)  
 ✅ Legacy user eligibility (early Ethereum participants)  
 ✅ Loyalty tiers (long-term community members)  
 ✅ Governance access (established accounts only)  
@@ -133,7 +136,7 @@ Wallet's outbound transaction count >= minTx
 - ✅ Recipient addresses
 
 ### Edge Cases Handled
-- `minTx > chain's total transactions` → rejected
+- `minTx > 100_000` → `PARAM_OUT_OF_RANGE`
 - `minTx = 0` → always true (rejected as pointless)
 - Contract wallets with high tx counts → processed normally
 
@@ -161,7 +164,6 @@ npx zke prove MIN_ACTIVITY 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{"minTx":
 
 ### Use Cases
 
-✅ Sybil resistance (filter one-time accounts)  
 ✅ Activity-based gating (active users only)  
 ✅ Airdrop eligibility (engaged community)  
 ✅ Bot detection (humans have patterns)  
@@ -203,7 +205,7 @@ Current block - Last outbound tx block >= cooldownBlocks
 
 ### Edge Cases Handled
 - Wallets with no Outbound transactions -> rule fails by default
-- `cooldownBlocks > chain age` → `isValid = 0`
+- `cooldownBlocks > current block` → `PARAM_OUT_OF_RANGE`
 - Block reorgs → latest canonical state
 
 ### EXAMPLE API USAGE
@@ -374,7 +376,6 @@ npx zke prove ACTIVITY_CLASS 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{}'
 
 ✅ Reputation tiers (tier-based rewards)  
 ✅ Fair distribution (prevent whales from dominating)  
-✅ Anti-sybil heuristics (filter inactive accounts)  
 ✅ Matchmaking (pair users of similar activity)  
 
 ### When NOT to Use
@@ -467,24 +468,16 @@ Public signals are simple arrays:
 ```json
 ["0"]  // isValid = 0 (not eligible)
 ["1"]  // isValid = 1 (eligible)
-["2"]  // classId = 2 (medium activity)
+["0", "0", "1", "0"]  // ACTIVITY_CLASS one-hot: classId = 2
 ```
 
 ---
 
-## Version Guarantees
+## Versioning
 
-### v1.x Locked
-
-🔒 These will **never change** in v1.x:
-- Rule definitions
-- Constraint systems
-- Proof format
-- Public signal layout
-
-### Breaking Changes → v2.0
-
-Any change to rules or constraints triggers a major version bump.
+This is a pre-1.0 beta. Rule definitions, constraint systems, proof
+format, and public signal layout may change between beta releases.
+Breaking changes are noted in [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 

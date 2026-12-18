@@ -1,65 +1,58 @@
 # ZK Eligibility SDK
 
 [![CI](https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk/actions/workflows/ci.yml)
+
 [![npm](https://img.shields.io/npm/v/zk-eligibility-sdk)](https://www.npmjs.com/package/zk-eligibility-sdk)
 [![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue)](./LICENSE)
 
 > **Status: beta (`1.0.0-beta.9`), unaudited.** Circuit inputs are private, so a proof alone does not bind to a specific wallet or threshold — read [SECURITY.md](./SECURITY.md) before integrating. Do not use as the sole gate for value-bearing decisions.
 
-**Cryptographically Proven Eligibility. Zero Data Leakage.**
+Groth16 eligibility proofs for wallet age, activity, holdings, and
+cooldowns, with the trust assumptions stated up front.
 
-A zero-knowledge eligibility framework for Web3. Prove wallet properties—age, activity, holdings, cooldowns—without revealing transaction history, balances, or user identities.
-
-For airdrop designers, DAO treasuries, and DeFi protocols that demand both security and privacy.
-
----
-
-## The Problem
-
-Today, Web3 teams face an impossible choice:
-
-| Option | Problem |
-|--------|----------|
-| **Public allowlists** | Leaks entire wallet histories. Privacy nightmare. |
-| **Centralized gatekeeping** | Requires trusting a third party. Single point of failure. |
-| **Simple heuristics** | Easy to game. Sybil attacks succeed. |
-| **This SDK** | Groth16 proofs of wallet facts, with documented trust assumptions (see SECURITY.md). |
-
-**With ZK Eligibility SDK, you get all three.**
+The SDK fetches wallet facts from an RPC provider, evaluates a rule, and
+produces a proof whose public signals contain only the rule result. The
+proof does not contain the underlying metrics. It also does not, by
+itself, bind those metrics to a wallet or threshold — see
+[SECURITY.md](./SECURITY.md).
 
 ---
 
-## What You Get
+## Design
 
-✅ **Cryptographic Guarantees**
-- If a proof verifies, the statement is mathematically true
-- Proof soundness holds under standard Groth16 assumptions **for the private inputs supplied** — see the binding limitation in SECURITY.md
-- Industry-standard Groth16 zk-SNARK implementation
+| Approach | Trade-off |
+|----------|-----------|
+| Public allowlist | Simple to verify; publishes the qualifying wallets. |
+| Backend check | Flexible; the verifier trusts the backend's result. |
+| This SDK | Portable Groth16 proof of a rule result; the verifier must still trust how the witness was produced (see SECURITY.md). |
 
-✅ **Zero Data Leakage**
-- Users prove eligibility without revealing wallet history
-- No transaction hashes exposed
-- No balance information leaked
-- No timing patterns revealed
+---
 
-🧪 **Beta**
-- 5 eligibility rules
-- CLI + SDK + on-chain verifier
-- Offline security regression tests in CI
-- Unaudited; trusted-setup provenance undocumented (see SECURITY.md)
+## What it provides
 
-✅ **Easy Integration**
-- TypeScript SDK (REST-style)
-- Verifiable proofs for on-chain or off-chain use
-- Drop-in replacement for centralized allowlists
+- Five eligibility rules, a TypeScript SDK, the `zke` CLI, and an
+  on-chain verifier contract.
+- Groth16 proofs (BN128, via snarkjs) that can be checked off-chain or
+  on-chain. A verifying proof shows the prover knew private inputs
+  satisfying the circuit; it does not show where those inputs came from.
+- Public signals limited to the rule result (a boolean, or a one-hot
+  activity class). Wallet metrics are not included in the proof.
+- Offline security regression tests (`npm run test:security`).
+
+Current status is beta and unaudited, and the trusted-setup provenance
+is undocumented. Read [SECURITY.md](./SECURITY.md) before integrating.
 
 ---
 
 ## 5 Eligibility Rules (Composable)
 
+Rule statements below describe what the SDK evaluates when it builds a
+witness from RPC data. A proof on its own establishes only that the
+prover knew private inputs satisfying the circuit (see SECURITY.md).
+
 ### 1️⃣ Wallet Age
 **Prove:** First transaction before block N  
-**Use case:** Sybil resistance, legacy user access, loyalty tiers  
+**Use case:** Legacy-user access, loyalty tiers
 **Privacy:** Exact age hidden, only proves eligibility  
 
 ### 2️⃣ Minimum Activity
@@ -90,35 +83,35 @@ Today, Web3 teams face an impossible choice:
 ```
 Requirement: "Only wallets active for 6+ months"
 With ZK SDK: Users prove eligibility → receive airdrop
-Result: No data breach. Sybil-resistant. Privacy-preserved.
+Result: The verifier checks a proof instead of the wallet's history.
+Wallet binding and Sybil controls remain the application's job.
 ```
 
 **DAO Treasury Manager**
 ```
 Requirement: "Community governance token for users with 10+ tx"
 With ZK SDK: Prove activity tier → vote with privacy
-Result: Only qualified members participate. No doxxing.
+Result: Participation is gated on the proof result; membership and
+wallet ownership are handled by the application.
 ```
 
 **DeFi Protocol**
 ```
 Requirement: "Risk-based access for established users"
 With ZK SDK: Prove wallet age + activity → access premium features
-Result: Fair, sybil-resistant gate. User privacy maintained.
+Result: Access is gated on the proof result without publishing the
+underlying activity metrics.
 ```
 
 ---
 
-## Why This Matters
+## Comparison
 
-|  Traditional Approach  |  ZK Eligibility SDK  |
-
-| 📋 Off-chain allowlist | 🔐 Cryptographic proof |
-| 🔓 Public wallet history | 🤖 Minimal Data Disclosure |
-| 🙏 Trust required | ✅ Trust-minimized |
-| ❌ Sybil-vulnerable | ✅ Sybil-resistant |
-| 💸 Manual curation cost | 🤖 Automated verification |
-| 🌍 Privacy nightmare | 🛡️ Privacy-first |
+| Off-chain allowlist | This SDK |
+|---------------------|----------|
+| Publishes qualifying wallets | Publishes a proof and its result |
+| Verifier trusts the list publisher | Verifier checks the proof, and trusts the prover's witness generation |
+| Manual updates | Rule evaluation is automated |
 
 ---
 
@@ -151,35 +144,23 @@ Result: Fair, sybil-resistant gate. User privacy maintained.
 +-------------------------------------------+
 ```
 
-**Key insight:** Only the proof is shared. Private data never leaves the user's machine.
+The RPC provider sees the wallet address and the queries made for it.
+The proof itself contains only the rule result; the fetched metrics stay
+with whoever runs the SDK.
 
 ---
 
-## Security Guarantees
+## Security model
 
-✅ **Cryptographically Sound**
-- Groth16 zk-SNARK (industry standard)
-- Formal constraint verification
-- No silent overflows or edge case failures
+- Invalid parameters are rejected in TypeScript before proving.
+- Verification rejects proofs whose public signals assert a false
+  statement; a false statement does not verify as eligible.
+- The circuits are not audited and have not had formal verification.
+- Proof generation is randomized, as Groth16 proving normally is; the
+  public signals for a given witness are fixed.
 
-✅ **Conservative Design**
-- Fail fast (TypeScript) on invalid parameters
-- Fail loudly (ZK) on false statements
-- Never default to true
-- Explicit assumptions documented
-
-✅ **Fail-Safe Behavior**
-- All failures are deterministic
-- No silent successes
-- Clear error codes and reasons
-- No ambiguous states
-
-⚠️ **Important Notice**
-- All circuits are **deterministic** (same input always produces same output)
-- Circuits are **not audited** — use at your own risk in production environments
-- The SDK minimizes data disclosure to only what is strictly required to verify eligibility
-
-**See [SECURITY.md](./SECURITY.md) for detailed threat model and assumptions.**
+**See [SECURITY.md](./SECURITY.md) for the threat model, assumptions,
+and the known wallet/threshold binding limitation.**
 
 ---
 
@@ -297,16 +278,16 @@ For Additional Information refer (contracts\README.md)
 - Instant access/allowlisting
 - **Best for:** Airdrops, quick distributions
 
-### Option 2: On-Chain (Most Trustless)
+### Option 2: On-Chain
 - User generates proof
 - Smart contract verifies proof
-- Transparent, auditable, trustless
+- Verification is public; witness generation is still trusted
 - **Best for:** DAOs, protocols, public systems
 
 ### Option 3: Hybrid (Flexible)
 - Backend verifies proof
 - Backend gates access
-- Best of both worlds
+- Combines backend policy with on-chain verification
 - **Best for:** Enterprise integrations
 
 ---
@@ -319,11 +300,8 @@ For Additional Information refer (contracts\README.md)
 ❌ Guarantee real-time state under reorgs  
 ❌ Prevent smart contract wallets  
 
-**These are features, not bugs.** This SDK does one thing and does it extremely well:
-
-> Prove wallet properties without leaking wallet history.
-
-Everything else is your application's responsibility.
+These are outside the SDK's scope and remain the application's
+responsibility.
 
 ---
 
@@ -336,7 +314,7 @@ Everything else is your application's responsibility.
 | **Verification** | Off-chain + on-chain |
 | **Supported Chains** | Ethereum, Polygon, Arbitrum |
 | **Languages** | TypeScript/JavaScript |
-| **Tests** | Offline security regression suite (`npm run test:security`), run in CI |
+| **Tests** | Offline security regression suite (`npm run test:security`) |
 | **Status** | Beta (`1.0.0-beta.9`), unaudited |
 
 ---
@@ -348,8 +326,7 @@ Everything else is your application's responsibility.
 - Circuit or key changes are always breaking
 
 **Security Policy**
-- Responsible disclosure for vulnerabilities
-- Private contact for security issues
+- Report vulnerabilities through GitHub private vulnerability reporting
 - See [SECURITY.md](./SECURITY.md) for details
 
 ---
@@ -358,10 +335,13 @@ Everything else is your application's responsibility.
 
 This SDK does NOT ship with an RPC key.
 
-You must set one of the following environment variables to provide an RPC provider key:
+Set the following environment variable:
 
 - `ALCHEMY_API_KEY`
-- `INFURA_API_KEY`
+
+Rule data is fetched through Alchemy's asset-transfer API, so an
+Alchemy key (or an `RPC_URL` override pointing at a compatible
+endpoint) is required.
 
 Example:
 
@@ -373,16 +353,19 @@ export ALCHEMY_API_KEY=your_key_here
 A: You cannot forge a Groth16 proof for a false circuit statement. But circuit inputs are private: anyone can generate a valid proof from invented inputs (e.g. `tx_count = 999999`). A proof therefore only means something when the verifier trusts how the witness was produced. This is the SDK's main known limitation — see SECURITY.md.
 
 **Q: What if the RPC provider lies?**
-A: Proofs reflect the RPC provider's data. Use a trusted provider (Alchemy, Infura, Quicknode, or your own node).
+A: Proofs reflect the RPC provider's data. Use a trusted Alchemy endpoint or a compatible `RPC_URL` override.
 
 **Q: Can I combine multiple rules?**
 A: Yes. Generate multiple proofs and combine them at the application layer. Each proof is independent and verifiable.
 
 **Q: What about wallet privacy?**
-A: The proof proves eligibility. Transaction history, balances, and transfers are never revealed or computed by the SDK.
+A: The proof contains only the rule result. The SDK does fetch and
+compute over wallet data from your RPC provider to build the witness,
+and the provider sees those queries.
 
 **Q: How much gas does on-chain verification cost?**
-A: Typically ~250k-400k gas per verification. depending on the network and the calldata size.
+A: Measure it against your deployed verifier and network; gas depends
+on the verifier contract and calldata size.
 
 **Q: Can this run on-chain natively?**
 A: Proof generation happens off-chain. Verification happens on-chain. This is by design (privacy + efficiency).
@@ -396,11 +379,10 @@ This project uses a **dual licensing model**:
 ### 📄 Apache 2.0 License
 The following components are licensed under **Apache License 2.0**:
 - SDK source code (`src/` directory)
-- ZK circuits (`circuits/` directory)
-- Circom library (`circomlib/` directory)
-- CLI tooling (`cli/` directory)
+- ZK circuits (`src/circuits/` directory)
+- CLI tooling (`src/cli/` directory)
 - Test infrastructure (`tests/` directory)
-- Documentation (README.md, IMPLEMENTATION_GUIDE.md, RULES.md, SECURITY.md)
+- Documentation (README.md, RULES.md, SECURITY.md)
 
 **Use case:** Open-source usage, commercial integration, derivative works  
 **Requirement:** Include Apache 2.0 license and provide attribution
@@ -432,14 +414,8 @@ See [LICENSE](./LICENSE), [LICENSE-APACHE2.0](./LICENSE-APACHE2.0), and [LICENSE
 
 📖 **Learn more:**
 - [RULES.md](./RULES.md) — Detailed rule specifications
-- [SECURITY.md](./SECURITY.md) — Threat model & guarantees
+- [SECURITY.md](./SECURITY.md) — Threat model and assumptions
 - CLI: `npx zke --help`
 
-🤝 **Questions?**
-- File an issue 
-- Check docs
-- Security issues → private disclosure
-
----
-
-**Made with intent. Shipped with integrity.**
+Questions and bug reports go through GitHub issues. Security issues go
+through private vulnerability reporting (see SECURITY.md).
