@@ -52,29 +52,25 @@ export async function generateZKProof({
       throw new Error(`Circuit zkey not found: ${zkey}`);
     }
 
+    // Bound concurrency on BOTH paths: fullProve is the heavy one.
+    await proofSemaphore.acquire();
     try {
-      const { proof, publicSignals } = await snarkjs.groth16.fullProve(
-        input,
-        wasm,
-        zkey
-      );
-
-      return {
-        proof,
-        publicSignals
-      };
-    } catch {
-      const workDir = resolveWorkDir(ruleId);
-      const inputPath = path.join(workDir, "input.json");
-      const witnessPath = path.join(workDir, "witness.wtns");
-      const proofPath = path.join(workDir, "proof.json");
-      const publicPath = path.join(workDir, "public.json");
-
       try {
-        fs.writeFileSync(inputPath, JSON.stringify(input), { mode: 0o600 });
+        const { proof, publicSignals } = await snarkjs.groth16.fullProve(
+          input,
+          wasm,
+          zkey
+        );
+        return { proof, publicSignals };
+      } catch {
+        const workDir = resolveWorkDir(ruleId);
+        const inputPath = path.join(workDir, "input.json");
+        const witnessPath = path.join(workDir, "witness.wtns");
+        const proofPath = path.join(workDir, "proof.json");
+        const publicPath = path.join(workDir, "public.json");
 
-        await proofSemaphore.acquire();
         try {
+          fs.writeFileSync(inputPath, JSON.stringify(input), { mode: 0o600 });
           await runCmd("snarkjs", ["wtns", "calculate", wasm, inputPath, witnessPath], workDir, 120000);
           await runCmd("snarkjs", ["groth16", "prove", zkey, witnessPath, proofPath, publicPath], workDir, 120000);
 
@@ -82,18 +78,17 @@ export async function generateZKProof({
           const publicSignals = JSON.parse(fs.readFileSync(publicPath, "utf-8"));
           return { proof, publicSignals };
         } finally {
-          proofSemaphore.release();
-        }
-      } finally {
-        // Best-effort cleanup of working directory
-        try {
-          if (fs.existsSync(workDir)) {
-            fs.rmSync(workDir, { recursive: true, force: true });
+          try {
+            if (fs.existsSync(workDir)) {
+              fs.rmSync(workDir, { recursive: true, force: true });
+            }
+          } catch (e) {
+            console.error("Failed to cleanup workdir:", e);
           }
-        } catch (e) {
-          console.error("Failed to cleanup workdir:", e);
         }
       }
+    } finally {
+      proofSemaphore.release();
     }
   } catch (err: any) {
     console.error("Proof generation error:", err.message || err);
