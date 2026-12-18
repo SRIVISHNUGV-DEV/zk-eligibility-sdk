@@ -16,7 +16,7 @@ Pre-1.0 beta releases may contain breaking changes.
   wallet or threshold. See SECURITY.md before integrating.
 
 ### Fixed
-- `submitProofOnChain` / `zkesdk submit` now accept raw snarkjs proofs
+- `submitProofOnChain` / `zke submit` now accept raw snarkjs proofs
   (`pi_a/pi_b/pi_c`) and convert them (including the `pi_b` swap).
 - Outbound tx count paginates past Alchemy's 1000-transfer page cap;
   `MIN_ACTIVITY` thresholds above 1000 were previously unreachable.
