@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { ZKEligibilitySDK } from "../../sdk/ZKEligibiltySDK";
+import { ZKEligibilitySDK } from "../../sdk/ZKEligibilitySDK";
 
 function parseJsonOrFile(input: string): any {
   try {
