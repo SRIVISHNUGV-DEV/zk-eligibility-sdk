@@ -31,12 +31,14 @@ contract EligibilityGate {
     error ExpiryTooFar();
     error NonceAlreadyUsed();
     error ProofAlreadyUsed();
+    error InvalidPublicSignals();
 
     /// -----------------------------------------------------------------------
     /// Events
     /// -----------------------------------------------------------------------
 
     event VerifierSet(bytes32 indexed ruleId, address verifier);
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
     event ProofVerified(
         bytes32 indexed ruleId,
         address indexed verifier,
@@ -105,6 +107,33 @@ contract EligibilityGate {
         emit VerifierSet(ruleId, verifier);
     }
 
+    function transferOwnership(address newOwner) external onlyOwner {
+        if (newOwner == address(0)) revert ZeroAddress();
+        emit OwnershipTransferred(owner, newOwner);
+        owner = newOwner;
+    }
+
+    /**
+     * @notice A proof can verify for a FALSE statement (circuit output
+     *         isValid = 0 is itself a public signal). Require the public
+     *         signals to assert eligibility: boolean rules emit [1];
+     *         ACTIVITY_CLASS emits a one-hot vector of length 4.
+     */
+    function _signalsAssertEligibility(uint256[] calldata publicSignals) internal pure returns (bool) {
+        if (publicSignals.length == 1) {
+            return publicSignals[0] == 1;
+        }
+        if (publicSignals.length == 4) {
+            uint256 ones = 0;
+            for (uint256 i = 0; i < 4; i++) {
+                if (publicSignals[i] > 1) return false;
+                ones += publicSignals[i];
+            }
+            return ones == 1;
+        }
+        return false;
+    }
+
     /// -----------------------------------------------------------------------
     /// Verification
     /// -----------------------------------------------------------------------
@@ -126,6 +155,8 @@ contract EligibilityGate {
         // Check expiry
         if (block.number > expiryBlock) revert ProofExpired();
         if (expiryBlock > block.number + MAX_PROOF_LIFETIME) revert ExpiryTooFar();
+
+        if (!_signalsAssertEligibility(publicSignals)) revert InvalidPublicSignals();
 
         address verifier = verifiers[ruleId];
         if (verifier == address(0)) revert VerifierNotSet(ruleId);
