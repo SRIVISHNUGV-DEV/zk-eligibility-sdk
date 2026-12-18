@@ -1,6 +1,6 @@
 pragma circom 2.0.0;
 
-include "circuits/circomlib/circuits/comparators.circom";
+include "circomlib/circuits/comparators.circom";
 
 template MinActivity() {
 

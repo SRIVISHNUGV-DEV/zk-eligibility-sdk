@@ -333,19 +333,35 @@ responsibility.
 
 ## Required: RPC Provider
 
-This SDK does NOT ship with an RPC key.
+This SDK does not ship with an RPC key. Two providers are supported
+on Ethereum (1), Polygon (137), and Arbitrum One (42161):
 
-Set the following environment variable:
+**Alchemy (default)**
 
-- `ALCHEMY_API_KEY`
+```bash
+export ALCHEMY_API_KEY=<key>
+```
 
-Rule data is fetched through Alchemy's asset-transfer API, so an
-Alchemy key (or an `RPC_URL` override pointing at a compatible
-endpoint) is required.
+**Infura**
 
-Example:
+```bash
+export PROVIDER=infura
+export INFURA_API_KEY=<key>
+```
 
-export ALCHEMY_API_KEY=your_key_here
+Outbound transaction facts use the same semantics on both providers:
+the count is the account nonce (transactions sent by the wallet,
+contract calls included, internal transfers excluded), and the
+first/last outbound blocks are where that nonce first reached 1 and
+its current value. First/last lookups query historical nonce state
+and need archive state access on the provider plan; without it they
+fail with an `RPC_ERROR` naming the archive requirement.
+
+The Infura provider uses standard JSON-RPC only. Token-hold lookups
+scan `Transfer` logs from genesis, which can be slow on busy tokens;
+set `INFURA_TOKEN_SCAN_FROM_BLOCK` (for example to the token
+deployment block) to bound the scan. Transfers before that block are
+not seen, so set it no later than the wallet's first receipt.
 
 ## FAQ
 
@@ -353,7 +369,7 @@ export ALCHEMY_API_KEY=your_key_here
 A: You cannot forge a Groth16 proof for a false circuit statement. But circuit inputs are private: anyone can generate a valid proof from invented inputs (e.g. `tx_count = 999999`). A proof therefore only means something when the verifier trusts how the witness was produced. This is the SDK's main known limitation — see SECURITY.md.
 
 **Q: What if the RPC provider lies?**
-A: Proofs reflect the RPC provider's data. Use a trusted Alchemy endpoint or a compatible `RPC_URL` override.
+A: Proofs reflect the RPC provider's data. Use a trusted provider endpoint.
 
 **Q: Can I combine multiple rules?**
 A: Yes. Generate multiple proofs and combine them at the application layer. Each proof is independent and verifiable.

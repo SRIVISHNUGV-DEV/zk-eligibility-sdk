@@ -34,7 +34,7 @@ async function runChainTest(test: ChainTest): Promise<boolean> {
       }
     );
 
-    if (result && (result.proof || result.classId !== undefined)) {
+    if (result && result.isValid === true && result.proof) {
       return true;
     }
     return false;
@@ -49,6 +49,10 @@ async function runChainTest(test: ChainTest): Promise<boolean> {
 }
 
 async function main() {
+  if (!process.env.ALCHEMY_API_KEY) {
+    console.error("ALCHEMY_API_KEY is required for the multi-chain test.");
+    process.exit(1);
+  }
   console.log(
     "\n════════════════════════════════════════════════════════════"
   );
@@ -72,7 +76,7 @@ async function main() {
       chainId: chain.chainId,
       chainName: chain.name,
       rule: "MIN_ACTIVITY",
-      params: { minTx: 10, maxBlockBack: 1000000 },
+      params: { minTx: 10 },
     };
     const minActivityResult = await runChainTest(minActivityTest);
     console.log(
@@ -167,7 +171,7 @@ async function main() {
     "════════════════════════════════════════════════════════════\n"
   );
 
-  process.exit(successCount > 0 ? 0 : 1);
+  process.exit(successCount === totalTests ? 0 : 1);
 }
 
 main().catch((err) => {

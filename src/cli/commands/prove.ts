@@ -21,6 +21,7 @@ export async function proveCommand(args: string[]) {
   if (!paramsJson) {
     const result = await executeRule(ruleId as any, wallet, params);
     console.log(JSON.stringify(result, null, 2));
+    if (!result.isValid) process.exitCode = 1;
     return;
   }
 
@@ -52,4 +53,5 @@ export async function proveCommand(args: string[]) {
   );
 
   console.log(JSON.stringify(result, null, 2));
+  if (!result.isValid) process.exitCode = 1;
 }

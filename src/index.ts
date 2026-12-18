@@ -7,3 +7,4 @@ export * from "./types/Rule";
 export * from "./types/Proof";
 export * from "./types/Provider";
 export * from "./types/Errors";
+export { createInfuraProvider } from "./providers/infura";

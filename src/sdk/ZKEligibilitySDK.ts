@@ -73,6 +73,9 @@ export class ZKEligibilitySDK {
     walletAddress: string,
     params: OnboardParams
   ): Promise<OnboardResult> {
+    if (!params || typeof params !== "object") {
+      params = {} as OnboardParams;
+    }
     const results: OnboardResult["results"] = {
       WALLET_AGE: { prove: false, verify: false },
       MIN_ACTIVITY: { prove: false, verify: false },

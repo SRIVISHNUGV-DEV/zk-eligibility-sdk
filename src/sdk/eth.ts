@@ -22,19 +22,46 @@ export interface SolidityProof {
  * the EVM pairing precompile ordering. Already-converted proofs pass
  * through after shape validation.
  */
+function fieldElement(value: unknown): string {
+  const s = String(value);
+  if (!/^\d+$/.test(s)) {
+    throw new Error("Invalid proof: expected snarkjs { pi_a, pi_b, pi_c } or Solidity { a, b, c } shape");
+  }
+  return s;
+}
+
 export function toSolidityProof(proof: any): SolidityProof {
-  if (proof && Array.isArray(proof.pi_a) && Array.isArray(proof.pi_b) && Array.isArray(proof.pi_c)) {
+  if (
+    proof && Array.isArray(proof.pi_a) && proof.pi_a.length >= 2 &&
+    Array.isArray(proof.pi_b) && proof.pi_b.length >= 2 &&
+    Array.isArray(proof.pi_b[0]) && proof.pi_b[0].length >= 2 &&
+    Array.isArray(proof.pi_b[1]) && proof.pi_b[1].length >= 2 &&
+    Array.isArray(proof.pi_c) && proof.pi_c.length >= 2
+  ) {
     return {
-      a: [String(proof.pi_a[0]), String(proof.pi_a[1])],
+      a: [fieldElement(proof.pi_a[0]), fieldElement(proof.pi_a[1])],
       b: [
-        [String(proof.pi_b[0][1]), String(proof.pi_b[0][0])],
-        [String(proof.pi_b[1][1]), String(proof.pi_b[1][0])],
+        [fieldElement(proof.pi_b[0][1]), fieldElement(proof.pi_b[0][0])],
+        [fieldElement(proof.pi_b[1][1]), fieldElement(proof.pi_b[1][0])],
       ],
-      c: [String(proof.pi_c[0]), String(proof.pi_c[1])],
+      c: [fieldElement(proof.pi_c[0]), fieldElement(proof.pi_c[1])],
     };
   }
-  if (proof && Array.isArray(proof.a) && Array.isArray(proof.b) && Array.isArray(proof.c)) {
-    return proof as SolidityProof;
+  if (
+    proof && Array.isArray(proof.a) && proof.a.length === 2 &&
+    Array.isArray(proof.b) && proof.b.length === 2 &&
+    Array.isArray(proof.b[0]) && proof.b[0].length === 2 &&
+    Array.isArray(proof.b[1]) && proof.b[1].length === 2 &&
+    Array.isArray(proof.c) && proof.c.length === 2
+  ) {
+    return {
+      a: [fieldElement(proof.a[0]), fieldElement(proof.a[1])],
+      b: [
+        [fieldElement(proof.b[0][0]), fieldElement(proof.b[0][1])],
+        [fieldElement(proof.b[1][0]), fieldElement(proof.b[1][1])],
+      ],
+      c: [fieldElement(proof.c[0]), fieldElement(proof.c[1])],
+    };
   }
   throw new Error("Invalid proof: expected snarkjs { pi_a, pi_b, pi_c } or Solidity { a, b, c } shape");
 }
@@ -55,9 +82,14 @@ export async function submitProofOnChain(
   if (!ruleId || typeof ruleId !== "string") {
     throw new Error("Invalid ruleId");
   }
+  // Accept a rule name ("WALLET_AGE") or a precomputed bytes32 id.
+  const ruleIdBytes32 = /^0x[0-9a-fA-F]{64}$/.test(ruleId) ? ruleId : makeRuleId(ruleId);
 
-  if (!Array.isArray(publicSignals) || publicSignals.length === 0) {
-    throw new Error("Invalid publicSignals: expected a non-empty array");
+  if (
+    !Array.isArray(publicSignals) || publicSignals.length === 0 ||
+    publicSignals.some((v) => !/^\d+$/.test(String(v)))
+  ) {
+    throw new Error("Invalid publicSignals: expected a non-empty array of field elements");
   }
   if (!Number.isSafeInteger(nonce) || nonce <= 0) {
     throw new Error("Invalid nonce: expected a positive integer");
@@ -67,7 +99,7 @@ export async function submitProofOnChain(
   }
 
   const contract = new ethers.Contract(gateAddress, ELIGIBILITY_GATE_ABI, providerOrSigner);
-  const tx = await contract.verifyEligibility(ruleId, toSolidityProof(proof), publicSignals, nonce, expiryBlock, overrides ?? {});
+  const tx = await contract.verifyEligibility(ruleIdBytes32, toSolidityProof(proof), publicSignals, nonce, expiryBlock, overrides ?? {});
 
   return {
     txHash: tx.hash as string,

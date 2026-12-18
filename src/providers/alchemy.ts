@@ -1,5 +1,6 @@
 import axios from "axios";
 import { ethers } from "ethers";
+import { archiveStateError, isArchiveStateError } from "./rpcErrors";
 
 const SUPPORTED_CHAINS: Record<number, string> = {
   1: "eth-mainnet",
@@ -76,7 +77,7 @@ function getAlchemyKey(): string {
     // ignore
   }
 
-  if (!key) {
+  if (!key || key.includes("your_alchemy_api_key") || key.length < 8) {
     throw new Error("ALCHEMY_API_KEY not set in environment variables");
   }
 
@@ -164,6 +165,11 @@ async function requestWithRetry(
         }
       }
 
+      if (response.data?.error) {
+        throw new Error(
+          `RPC error: ${String(response.data.error?.message || "unknown error")}`
+        );
+      }
       return response.data;
     } catch (err) {
       if (attempt < retries && shouldRetry(err)) {
@@ -188,6 +194,57 @@ function parseTransferBlockHex(data: any): number | null {
   return parsed;
 }
 
+
+// Outbound transaction facts use account nonce semantics on every
+// provider: count is transactions sent by the wallet (contract calls
+// included, internal transfers excluded), first/last block are the
+// blocks where the nonce first reached 1 / its current value.
+async function nonceAt(
+  address: string,
+  chainId: number,
+  block: number | "latest"
+): Promise<number> {
+  const tag = block === "latest" ? "latest" : "0x" + block.toString(16);
+  try {
+    const data = await requestWithRetry(chainId, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "eth_getTransactionCount",
+      params: [address, tag],
+    });
+    const result = data?.result;
+    if (typeof result !== "string") throw new Error("malformed eth_getTransactionCount response");
+    return parseInt(result, 16);
+  } catch (err) {
+    if (block !== "latest" && isArchiveStateError(err)) {
+      throw archiveStateError("historical account nonce", err);
+    }
+    throw err;
+  }
+}
+
+async function firstBlockWithNonce(
+  address: string,
+  chainId: number,
+  target: number,
+  latest: number
+): Promise<number> {
+  let lo = 0;
+  let hi = latest;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if ((await nonceAt(address, chainId, mid)) >= target) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+function wrapRpcError(label: string, err: unknown): Error {
+  const msg = String((err as any)?.message || err);
+  if (msg.startsWith("RPC_ERROR:")) return err as Error;
+  return new Error(`RPC_ERROR: failed to fetch ${label}: ${msg}`);
+}
+
 export async function getFirstOutboundTxBlock(
   address: string,
   chainId: number = 1
@@ -195,31 +252,22 @@ export async function getFirstOutboundTxBlock(
   if (!address || typeof address !== "string" || !isValidEthereumAddress(address)) {
     return null;
   }
-
-  const payload = {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "alchemy_getAssetTransfers",
-    params: [
-      {
-        fromAddress: address,
-        category: ["external", "internal"],
-        order: "asc",
-        maxCount: "0x1",
-      },
-    ],
-  };
-
   try {
-    const data = await requestWithRetry(chainId, payload);
-    return parseTransferBlockHex(data);
+    if ((await nonceAt(address, chainId, "latest")) === 0) return null;
+    return await firstBlockWithNonce(address, chainId, 1, await getCurrentBlock(chainId));
   } catch (err) {
-    throw new Error(`RPC_ERROR: failed to fetch first outbound tx block: ${String((err as any)?.message || err)}`);
+    throw wrapRpcError("first outbound tx block", err);
   }
 }
 
 export async function getCurrentBlock(chainId: number = 1): Promise<number> {
-  return getProvider(chainId).getBlockNumber();
+  try {
+    return await getProvider(chainId).getBlockNumber();
+  } catch (err) {
+    throw new Error(
+      `RPC_ERROR: failed to fetch current block: ${String((err as any)?.message || err)}`
+    );
+  }
 }
 
 export async function getLastOutboundTxBlock(
@@ -229,26 +277,12 @@ export async function getLastOutboundTxBlock(
   if (!address || typeof address !== "string" || !isValidEthereumAddress(address)) {
     return null;
   }
-
-  const payload = {
-    jsonrpc: "2.0",
-    id: 1,
-    method: "alchemy_getAssetTransfers",
-    params: [
-      {
-        fromAddress: address,
-        category: ["external", "internal"],
-        order: "desc",
-        maxCount: "0x1",
-      },
-    ],
-  };
-
   try {
-    const data = await requestWithRetry(chainId, payload);
-    return parseTransferBlockHex(data);
+    const total = await nonceAt(address, chainId, "latest");
+    if (total === 0) return null;
+    return await firstBlockWithNonce(address, chainId, total, await getCurrentBlock(chainId));
   } catch (err) {
-    throw new Error(`RPC_ERROR: failed to fetch last outbound tx block: ${String((err as any)?.message || err)}`);
+    throw wrapRpcError("last outbound tx block", err);
   }
 }
 
@@ -259,42 +293,10 @@ export async function getTotalOutboundTxCount(
   if (!address || typeof address !== "string" || !isValidEthereumAddress(address)) {
     return null;
   }
-
-  // alchemy_getAssetTransfers returns at most 1000 transfers per page;
-  // paginate via pageKey so counts above 1000 (MIN_ACTIVITY allows up
-  // to 100_000) are not silently truncated.
-  const MAX_COUNT = 100_001;
-  let total = 0;
-  let pageKey: string | undefined;
-
   try {
-    while (total < MAX_COUNT) {
-      const params: Record<string, unknown> = {
-        fromAddress: address,
-        category: ["external", "internal"],
-        order: "asc",
-        maxCount: "0x3e8",
-      };
-      if (pageKey) params.pageKey = pageKey;
-
-      const data = await requestWithRetry(chainId, {
-        jsonrpc: "2.0",
-        id: 1,
-        method: "alchemy_getAssetTransfers",
-        params: [params],
-      });
-
-      const transfers = data?.result?.transfers;
-      if (!Array.isArray(transfers)) {
-        throw new Error("malformed alchemy_getAssetTransfers response");
-      }
-      total += transfers.length;
-      pageKey = data?.result?.pageKey;
-      if (!pageKey || transfers.length === 0) break;
-    }
-    return Math.min(total, MAX_COUNT);
+    return await nonceAt(address, chainId, "latest");
   } catch (err) {
-    throw new Error(`RPC_ERROR: failed to fetch outbound tx count: ${String((err as any)?.message || err)}`);
+    throw wrapRpcError("outbound tx count", err);
   }
 }
 

@@ -1,46 +1,35 @@
 import type { Provider } from "./types";
 import * as alchemy from "./alchemy";
-import { getInfuraProvider } from "./infura";
+import { createInfuraProvider } from "./infura";
 
-/**
- * Default provider (Alchemy)
- */
-export const defaultProvider: Provider = {
+export { createInfuraProvider } from "./infura";
+export type { InfuraOptions } from "./infura";
+export type { Provider } from "./types";
+
+const alchemyProvider: Provider = {
   getFirstOutboundTxBlock: alchemy.getFirstOutboundTxBlock,
   getLastOutboundTxBlock: alchemy.getLastOutboundTxBlock,
   getTotalOutboundTxCount: alchemy.getTotalOutboundTxCount,
   getCurrentBlock: alchemy.getCurrentBlock,
-  getFirstTokenTransferInBlock: alchemy.getFirstTokenTransferInBlock
+  getFirstTokenTransferInBlock: alchemy.getFirstTokenTransferInBlock,
 };
 
-/**
- * Optional Infura provider factory
- * User must explicitly call this
- */
-export function createInfuraProvider(): Provider {
-  const provider = getInfuraProvider();
+let infuraProvider: Provider | null = null;
 
-  return {
-    getCurrentBlock: async (_chainId?: number) => {
-      return provider.getBlockNumber();
-    },
-
-    // ⚠️ Infura DOES NOT support alchemy_getAssetTransfers
-    // These are intentionally unimplemented
-    getFirstOutboundTxBlock: async (_address: string, _chainId?: number) => {
-      throw new Error("INFURA_UNSUPPORTED_METHOD");
-    },
-
-    getLastOutboundTxBlock: async (_address: string, _chainId?: number) => {
-      throw new Error("INFURA_UNSUPPORTED_METHOD");
-    },
-
-    getTotalOutboundTxCount: async (_address: string, _chainId?: number) => {
-      throw new Error("INFURA_UNSUPPORTED_METHOD");
-    },
-
-    getFirstTokenTransferInBlock: async (_walletAddress: string, _tokenAddress: string, _chainId?: number) => {
-      throw new Error("INFURA_UNSUPPORTED_METHOD");
-    }
-  };
+function selectedProvider(): Provider {
+  if ((process.env.PROVIDER || "").toLowerCase() === "infura") {
+    if (!infuraProvider) infuraProvider = createInfuraProvider();
+    return infuraProvider;
+  }
+  return alchemyProvider;
 }
+
+// Alchemy unless PROVIDER=infura is set.
+export const defaultProvider: Provider = {
+  getFirstOutboundTxBlock: (a, c) => selectedProvider().getFirstOutboundTxBlock(a, c),
+  getLastOutboundTxBlock: (a, c) => selectedProvider().getLastOutboundTxBlock(a, c),
+  getTotalOutboundTxCount: (a, c) => selectedProvider().getTotalOutboundTxCount(a, c),
+  getCurrentBlock: (c) => selectedProvider().getCurrentBlock(c),
+  getFirstTokenTransferInBlock: (w, t, c) =>
+    selectedProvider().getFirstTokenTransferInBlock(w, t, c),
+};

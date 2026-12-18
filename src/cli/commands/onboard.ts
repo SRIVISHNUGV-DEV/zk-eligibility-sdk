@@ -28,4 +28,5 @@ export async function onboardCommand(args: string[]) {
   const params = parseJsonOrFile(paramsJson);
   const result = await ZKEligibilitySDK.onboard(wallet, params);
   console.log(JSON.stringify(result, null, 2));
+  if (!result.canOnboard) process.exitCode = 1;
 }

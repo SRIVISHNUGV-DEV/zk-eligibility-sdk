@@ -30,4 +30,3 @@ template CoolDown(){
 
 component main = CoolDown();
 
-}

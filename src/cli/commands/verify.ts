@@ -1,5 +1,5 @@
 import fs from "fs";
-import { verifyZKProof as verifyProof } from "../../zk/verifyProof";
+import { verifyProof } from "../../sdk/verifyProof";
 import { RULES } from "../../sdk/ruleRegistry";
 
 export async function verifyCommand(args: string[]) {
@@ -29,18 +29,18 @@ export async function verifyCommand(args: string[]) {
     const proof = JSON.parse(fs.readFileSync(proofPath, "utf-8"));
     const publicSignals = JSON.parse(fs.readFileSync(publicPath, "utf-8"));
 
-    const isValid = await verifyProof(ruleId, proof, publicSignals);
+    const result = await verifyProof(ruleId, proof, publicSignals);
 
     console.log(
-      isValid
+      result.isValid
         ? `✅ Proof is valid for rule ${ruleId}`
-        : `❌ Proof is INVALID for rule ${ruleId}`
+        : `❌ Proof is INVALID for rule ${ruleId} (${result.reason})`
     );
 
-    process.exit(isValid ? 0 : 1);
+    if (!result.isValid) process.exitCode = 1;
 
   } catch (err: any) {
     console.error(`❌ Verification failed: ${err.message}`);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
