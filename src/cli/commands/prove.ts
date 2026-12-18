@@ -6,7 +6,7 @@ import { RULES } from "../../sdk/ruleRegistry";
 export async function proveCommand(args: string[]) {
   const [ruleId, wallet, paramsJson] = args;
 
-  if (!ruleId || !wallet || !paramsJson) {
+  if (!ruleId || !wallet || (!paramsJson && ruleId !== "ACTIVITY_CLASS")) {
     throw new Error(
       "Usage: prove <RULE_ID> <wallet> <params.json | inline JSON>"
     );
@@ -16,7 +16,13 @@ export async function proveCommand(args: string[]) {
     throw new Error(`Unknown rule: ${ruleId}`);
   }
 
-  let params: any;
+  let params: any = {};
+
+  if (!paramsJson) {
+    const result = await executeRule(ruleId as any, wallet, params);
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
 
   try {
     // Inline JSON
