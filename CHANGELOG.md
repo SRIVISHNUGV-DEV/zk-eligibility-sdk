@@ -28,7 +28,6 @@ Pre-1.0 beta releases may contain breaking changes.
 - Removed compiled `.js`/`.d.ts` artifacts committed under `src/`.
 
 ### Added
-- CI workflow (build, security regression tests, pack dry-run, CLI smoke).
 - `EligibilityGate.transferOwnership`.
 - `toSolidityProof` export; package metadata (engines, repository, keywords).
 
