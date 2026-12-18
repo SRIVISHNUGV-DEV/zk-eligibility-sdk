@@ -36,7 +36,7 @@ Pre-1.0 beta releases may contain breaking changes.
 - Library entry point no longer loads `dotenv` as a side effect; the CLI
   still does. Load env vars in your application if needed.
 - `onboard()` runs the five rules in parallel.
-- README/SECURITY claims corrected to beta, unaudited status.
+- Documentation updated for current beta status and security model.
 
 ## [1.0.0-beta.9]
 - Five eligibility rules, CLI, EligibilityGate contract, multi-chain
