@@ -223,6 +223,50 @@ async function testInfuraProviderOffline(): Promise<void> {
     })) as any,
   });
   await assert.rejects(() => failing.getCurrentBlock(1), /RPC_ERROR.*missing trie node/);
+
+  // Historical nonce without archive state: clear archive error.
+  const noArchive = createInfuraProvider({
+    apiKey: "test-key-123",
+    fetchFn: (async (_url: string, init: any) => {
+      const { method, params } = JSON.parse(init.body);
+      if (method === "eth_blockNumber") {
+        return { ok: true, status: 200, json: async () => ({ jsonrpc: "2.0", id: 1, result: "0x3e8" }) };
+      }
+      if (method === "eth_getTransactionCount" && params[1] === "latest") {
+        return { ok: true, status: 200, json: async () => ({ jsonrpc: "2.0", id: 1, result: "0x3" }) };
+      }
+      return {
+        ok: true, status: 200,
+        json: async () => ({ jsonrpc: "2.0", id: 1, error: { message: "missing trie node" } }),
+      };
+    }) as any,
+  });
+  await assert.rejects(
+    () => noArchive.getFirstOutboundTxBlock(wallet, 1),
+    /RPC_ERROR.*archive state access/
+  );
+
+  // Token scan start block bounds the log scan.
+  const seenFrom: number[] = [];
+  const bounded = createInfuraProvider({
+    apiKey: "test-key-123",
+    tokenScanFromBlock: 500,
+    fetchFn: (async (_url: string, init: any) => {
+      const { method, params } = JSON.parse(init.body);
+      let result: any;
+      if (method === "eth_blockNumber") result = "0x3e8";
+      else if (method === "eth_getLogs") {
+        seenFrom.push(parseInt(params[0].fromBlock, 16));
+        result = params[0].topics.length === 3 ? [{ blockNumber: "0x258" }] : [];
+      } else throw new Error("unexpected method " + method);
+      return { ok: true, status: 200, json: async () => ({ jsonrpc: "2.0", id: 1, result }) };
+    }) as any,
+  });
+  assert.equal(
+    await bounded.getFirstTokenTransferInBlock(wallet, "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", 1),
+    600
+  );
+  assert.ok(seenFrom.length > 0 && seenFrom.every((f) => f >= 500));
 }
 
 async function main(): Promise<void> {
