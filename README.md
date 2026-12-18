@@ -233,19 +233,19 @@ Use these APIs when you need programmatic access beyond the CLI examples below.
 ### CLI
 ```bash
 # List all rules
-npx zkesdk list-rules
+npx zke list-rules
 
 # Generate a proof
-npx zkesdk prove MIN_ACTIVITY 0xWallet '{"minTx":10}'
+npx zke prove MIN_ACTIVITY 0xWallet '{"minTx":10}'
 
 # Run full onboarding flow (prove + verify across all rules)
-npx zkesdk onboard 0xWallet ./onboard-params.json
+npx zke onboard 0xWallet ./onboard-params.json
 
 # Verify a proof
-npx zkesdk verify MIN_ACTIVITY proof.json public.json
+npx zke verify MIN_ACTIVITY proof.json public.json
 
 # Submit proof on-chain (EligibilityGate)
-npx zkesdk submit WALLET_AGE proof.json public.json 0xGateAddress 1 20000000
+npx zke submit WALLET_AGE proof.json public.json 0xGateAddress 1 20000000
 ```
 
 ### Supported Chains
@@ -433,7 +433,7 @@ See [LICENSE](./LICENSE), [LICENSE-APACHE2.0](./LICENSE-APACHE2.0), and [LICENSE
 📖 **Learn more:**
 - [RULES.md](./RULES.md) — Detailed rule specifications
 - [SECURITY.md](./SECURITY.md) — Threat model & guarantees
-- CLI: `npx zkesdk --help`
+- CLI: `npx zke --help`
 
 🤝 **Questions?**
 - File an issue 
