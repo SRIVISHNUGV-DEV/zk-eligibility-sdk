@@ -39,14 +39,16 @@ export async function executeRule(
       default:
         return {
           isValid: false,
-          reason: ErrorCode.INTERNAL_ERROR
+          reason: ErrorCode.INVALID_PARAMS
         };
     }
   } catch (err: any) {
     console.error("Rule execution error:", err);
     return {
       isValid: false,
-      reason: ErrorCode.INTERNAL_ERROR
+      reason: String(err?.message || "").startsWith("RPC_ERROR")
+        ? ErrorCode.RPC_ERROR
+        : ErrorCode.INTERNAL_ERROR
     };
   }
 }
