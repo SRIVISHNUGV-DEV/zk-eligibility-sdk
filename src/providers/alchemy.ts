@@ -76,7 +76,7 @@ function getAlchemyKey(): string {
     // ignore
   }
 
-  if (!key) {
+  if (!key || key.includes("your_alchemy_api_key") || key.length < 8) {
     throw new Error("ALCHEMY_API_KEY not set in environment variables");
   }
 
@@ -164,6 +164,11 @@ async function requestWithRetry(
         }
       }
 
+      if (response.data?.error) {
+        throw new Error(
+          `RPC error: ${String(response.data.error?.message || "unknown error")}`
+        );
+      }
       return response.data;
     } catch (err) {
       if (attempt < retries && shouldRetry(err)) {
@@ -219,7 +224,13 @@ export async function getFirstOutboundTxBlock(
 }
 
 export async function getCurrentBlock(chainId: number = 1): Promise<number> {
-  return getProvider(chainId).getBlockNumber();
+  try {
+    return await getProvider(chainId).getBlockNumber();
+  } catch (err) {
+    throw new Error(
+      `RPC_ERROR: failed to fetch current block: ${String((err as any)?.message || err)}`
+    );
+  }
 }
 
 export async function getLastOutboundTxBlock(
