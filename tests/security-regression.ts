@@ -10,6 +10,9 @@ import { submitCommand } from "../src/cli/commands/submit";
 import { publicSignalsAssertEligibility, verifyProof } from "../src/sdk/verifyProof";
 import { toSolidityProof } from "../src/sdk/eth";
 import { executeRule } from "../src/sdk/executeRule";
+import { generateZKProof } from "../src/zk/generateProof";
+import { verifyCommand } from "../src/cli/commands/verify";
+import { ZKEligibilitySDK } from "../src/sdk/ZKEligibilitySDK";
 
 async function testInvalidTokenAddressRejected(): Promise<void> {
   const res = await proveTokenHold("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", {
@@ -99,6 +102,11 @@ function testToSolidityProofConversion(): void {
   assert.deepEqual(sol.b, [["4", "3"], ["6", "5"]]); // pi_b swap
   assert.deepEqual(sol.c, ["7", "8"]);
   assert.throws(() => toSolidityProof({ nope: true }), /Invalid proof/);
+  assert.throws(() => toSolidityProof({ pi_a: ["1"], pi_b: [["3"]], pi_c: [] }), /Invalid proof/);
+  assert.throws(
+    () => toSolidityProof({ a: ["x", "2"], b: [["3", "4"], ["5", "6"]], c: ["7", "8"] }),
+    /Invalid proof/
+  );
 }
 
 async function testUnknownRuleReturnsInvalidParams(): Promise<void> {
@@ -113,6 +121,66 @@ function testGateChecksEligibleSignals(): void {
   assert.match(source, /revert InvalidPublicSignals\(\);/);
 }
 
+function testGateMatchesVerifierAbi(): void {
+  // Generated verifiers take fixed-size signal arrays; a dynamic
+  // uint256[] interface has a different selector and cannot call them.
+  const gate = fs.readFileSync(path.resolve("contracts", "gate", "EligibilityGate.sol"), "utf-8");
+  assert.match(gate, /uint256\[1\] calldata publicSignals/);
+  assert.match(gate, /uint256\[4\] calldata publicSignals/);
+  assert.doesNotMatch(gate, /uint256\[\] calldata publicSignals\) external view/);
+  for (const name of ["WalletAge", "MinActivity", "CoolDown", "TokenHold"]) {
+    const verifier = fs.readFileSync(
+      path.resolve("contracts", "verifiers", `${name}verifier.sol`), "utf-8");
+    assert.match(verifier, /uint\[1\] calldata _pubSignals/, name);
+  }
+  const activity = fs.readFileSync(
+    path.resolve("contracts", "verifiers", "ActivityClassverifier.sol"), "utf-8");
+  assert.match(activity, /uint\[4\] calldata _pubSignals/);
+}
+
+async function testProveAndVerifyAllRulesOffline(): Promise<void> {
+  const cases: Array<[string, Record<string, number>, string[]]> = [
+    ["WALLET_AGE", { first_tx_block: 100, threshold_block: 200 }, ["1"]],
+    ["MIN_ACTIVITY", { tx_count: 50, min_tx: 10 }, ["1"]],
+    ["COOLDOWN", { current_block: 1000, last_tx_block: 100, cooldown_blocks: 500 }, ["1"]],
+    ["TOKEN_HOLD", { first_token_tx_block: 100, current_block: 1000, min_hold_blocks: 500 }, ["1"]],
+    ["ACTIVITY_CLASS", { tx_count: 65_535 }, ["0", "0", "0", "1"]],
+  ];
+  for (const [ruleId, input, expected] of cases) {
+    const { proof, publicSignals } = await generateZKProof({ ruleId, input });
+    assert.deepEqual(publicSignals, expected, ruleId);
+    const verified = await verifyProof(ruleId, proof, publicSignals);
+    assert.equal(verified.isValid, true, ruleId);
+  }
+}
+
+async function testCliVerifyRejectsFalseStatementProof(): Promise<void> {
+  const { proof, publicSignals } = await generateZKProof({
+    ruleId: "MIN_ACTIVITY",
+    input: { tx_count: 0, min_tx: 10 },
+  });
+  assert.deepEqual(publicSignals, ["0"]);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "zk-sdk-test-"));
+  try {
+    const proofPath = path.join(tmp, "proof.json");
+    const publicPath = path.join(tmp, "public.json");
+    fs.writeFileSync(proofPath, JSON.stringify(proof));
+    fs.writeFileSync(publicPath, JSON.stringify(publicSignals));
+    process.exitCode = undefined;
+    await verifyCommand(["MIN_ACTIVITY", proofPath, publicPath]);
+    assert.equal(process.exitCode, 1);
+  } finally {
+    process.exitCode = undefined;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+async function testOnboardMissingParamsDoesNotThrow(): Promise<void> {
+  const result = await ZKEligibilitySDK.onboard("not-a-wallet", undefined as any);
+  assert.equal(result.canOnboard, false);
+  assert.equal(result.failedRules.length, 5);
+}
+
 async function main(): Promise<void> {
   await testInvalidTokenAddressRejected();
   await testSubmitCommandRejectsInvalidNonceAndExpiry();
@@ -122,7 +190,12 @@ async function main(): Promise<void> {
   testToSolidityProofConversion();
   await testUnknownRuleReturnsInvalidParams();
   testGateChecksEligibleSignals();
+  testGateMatchesVerifierAbi();
+  await testProveAndVerifyAllRulesOffline();
+  await testCliVerifyRejectsFalseStatementProof();
+  await testOnboardMissingParamsDoesNotThrow();
   console.log("security-regression: all checks passed");
+  process.exit(0);
 }
 
 main().catch((err) => {
