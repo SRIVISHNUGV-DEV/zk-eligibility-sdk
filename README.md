@@ -333,10 +333,13 @@ responsibility.
 
 This SDK does NOT ship with an RPC key.
 
-You must set one of the following environment variables to provide an RPC provider key:
+Set the following environment variable:
 
 - `ALCHEMY_API_KEY`
-- `INFURA_API_KEY`
+
+Rule data is fetched through Alchemy's asset-transfer API, so an
+Alchemy key (or an `RPC_URL` override pointing at a compatible
+endpoint) is required.
 
 Example:
 
@@ -348,7 +351,7 @@ export ALCHEMY_API_KEY=your_key_here
 A: You cannot forge a Groth16 proof for a false circuit statement. But circuit inputs are private: anyone can generate a valid proof from invented inputs (e.g. `tx_count = 999999`). A proof therefore only means something when the verifier trusts how the witness was produced. This is the SDK's main known limitation — see SECURITY.md.
 
 **Q: What if the RPC provider lies?**
-A: Proofs reflect the RPC provider's data. Use a trusted provider (Alchemy, Infura, Quicknode, or your own node).
+A: Proofs reflect the RPC provider's data. Use a trusted Alchemy endpoint or a compatible `RPC_URL` override.
 
 **Q: Can I combine multiple rules?**
 A: Yes. Generate multiple proofs and combine them at the application layer. Each proof is independent and verifiable.
@@ -374,11 +377,10 @@ This project uses a **dual licensing model**:
 ### 📄 Apache 2.0 License
 The following components are licensed under **Apache License 2.0**:
 - SDK source code (`src/` directory)
-- ZK circuits (`circuits/` directory)
-- Circom library (`circomlib/` directory)
-- CLI tooling (`cli/` directory)
+- ZK circuits (`src/circuits/` directory)
+- CLI tooling (`src/cli/` directory)
 - Test infrastructure (`tests/` directory)
-- Documentation (README.md, IMPLEMENTATION_GUIDE.md, RULES.md, SECURITY.md)
+- Documentation (README.md, RULES.md, SECURITY.md)
 
 **Use case:** Open-source usage, commercial integration, derivative works  
 **Requirement:** Include Apache 2.0 license and provide attribution
