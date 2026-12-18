@@ -331,19 +331,27 @@ responsibility.
 
 ## Required: RPC Provider
 
-This SDK does NOT ship with an RPC key.
+This SDK does not ship with an RPC key. Two providers are supported
+on Ethereum (1), Polygon (137), and Arbitrum One (42161):
 
-Set the following environment variable:
+**Alchemy (default)**
 
-- `ALCHEMY_API_KEY`
+```bash
+export ALCHEMY_API_KEY=<key>
+```
 
-Rule data is fetched through Alchemy's asset-transfer API, so an
-Alchemy key (or an `RPC_URL` override pointing at a compatible
-endpoint) is required.
+**Infura**
 
-Example:
+```bash
+export PROVIDER=infura
+export INFURA_API_KEY=<key>
+```
 
-export ALCHEMY_API_KEY=your_key_here
+The Infura provider uses standard JSON-RPC only. Outbound counts come
+from the account nonce, so internal transfers are not counted.
+First/last outbound block lookups query historical nonce state and
+need archive access on the Infura plan. Token-hold lookups scan
+`Transfer` logs from genesis, which can be slow on busy tokens.
 
 ## FAQ
 
