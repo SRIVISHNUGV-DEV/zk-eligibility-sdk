@@ -1,5 +1,11 @@
 # ZK Eligibility SDK
 
+[![CI](https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/SRIVISHNUGV-DEV/zk-eligibility-sdk/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/zk-eligibility-sdk)](https://www.npmjs.com/package/zk-eligibility-sdk)
+[![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20MIT-blue)](./LICENSE)
+
+> **Status: beta (`1.0.0-beta.9`), unaudited.** Circuit inputs are private, so a proof alone does not bind to a specific wallet or threshold — read [SECURITY.md](./SECURITY.md) before integrating. Do not use as the sole gate for value-bearing decisions.
+
 **Cryptographically Proven Eligibility. Zero Data Leakage.**
 
 A zero-knowledge eligibility framework for Web3. Prove wallet properties—age, activity, holdings, cooldowns—without revealing transaction history, balances, or user identities.
@@ -17,7 +23,7 @@ Today, Web3 teams face an impossible choice:
 | **Public allowlists** | Leaks entire wallet histories. Privacy nightmare. |
 | **Centralized gatekeeping** | Requires trusting a third party. Single point of failure. |
 | **Simple heuristics** | Easy to game. Sybil attacks succeed. |
-| **This SDK** | ✅ Cryptographically proven. ✅ Privacy-preserving. ✅ Sybil-resistant. |
+| **This SDK** | Groth16 proofs of wallet facts, with documented trust assumptions (see SECURITY.md). |
 
 **With ZK Eligibility SDK, you get all three.**
 
@@ -27,7 +33,7 @@ Today, Web3 teams face an impossible choice:
 
 ✅ **Cryptographic Guarantees**
 - If a proof verifies, the statement is mathematically true
-- Forging eligibility is computationally infeasible under standard cryptographic assumptions 
+- Proof soundness holds under standard Groth16 assumptions **for the private inputs supplied** — see the binding limitation in SECURITY.md
 - Industry-standard Groth16 zk-SNARK implementation
 
 ✅ **Zero Data Leakage**
@@ -36,12 +42,11 @@ Today, Web3 teams face an impossible choice:
 - No balance information leaked
 - No timing patterns revealed
 
-✅ **Production-Ready**
-- 5 battle-tested eligibility rules
-- CLI + SDK + on-chain verifier ready
-- 11/11 edge cases passing
-- Comprehensive edge-case test coverage
-- Comprehensive security documentation
+🧪 **Beta**
+- 5 eligibility rules
+- CLI + SDK + on-chain verifier
+- Offline security regression tests in CI
+- Unaudited; trusted-setup provenance undocumented (see SECURITY.md)
 
 ✅ **Easy Integration**
 - TypeScript SDK (REST-style)
@@ -309,6 +314,7 @@ For Additional Information refer (contracts\README.md)
 ## What This Does NOT Do
 
 ❌ Prove wallet ownership (no sig checks)  
+❌ Bind a proof to a wallet/threshold (inputs are private — see SECURITY.md)  
 ❌ Prove identity or KYC status  
 ❌ Guarantee real-time state under reorgs  
 ❌ Prevent smart contract wallets  
@@ -330,17 +336,16 @@ Everything else is your application's responsibility.
 | **Verification** | Off-chain + on-chain |
 | **Supported Chains** | Ethereum, Polygon, Arbitrum |
 | **Languages** | TypeScript/JavaScript |
-| **Test Coverage** | 11/11 edge cases passing |
-| **Status** | Production-ready (v1.0) |
+| **Tests** | Offline security regression suite (`npm run test:security`), run in CI |
+| **Status** | Beta (`1.0.0-beta.9`), unaudited |
 
 ---
 
 ## Governance & Support
 
-**Version Guarantees**
-- v1.x: All cryptographic guarantees locked
-- Breaking changes → v2.0 only
-- Backward-compatible minor versions
+**Versioning**
+- Pre-1.0 beta: breaking changes may land in minor/beta releases and are noted in [CHANGELOG.md](./CHANGELOG.md)
+- Circuit or key changes are always breaking
 
 **Security Policy**
 - Responsible disclosure for vulnerabilities
@@ -365,7 +370,7 @@ export ALCHEMY_API_KEY=your_key_here
 ## FAQ
 
 **Q: Can I fake a proof?**
-A: No. Cryptographically impossible. Groth16 soundness guarantees ensure only valid proofs verify.
+A: You cannot forge a Groth16 proof for a false circuit statement. But circuit inputs are private: anyone can generate a valid proof from invented inputs (e.g. `tx_count = 999999`). A proof therefore only means something when the verifier trusts how the witness was produced. This is the SDK's main known limitation — see SECURITY.md.
 
 **Q: What if the RPC provider lies?**
 A: Proofs reflect the RPC provider's data. Use a trusted provider (Alchemy, Infura, Quicknode, or your own node).
@@ -422,13 +427,13 @@ See [LICENSE](./LICENSE), [LICENSE-APACHE2.0](./LICENSE-APACHE2.0), and [LICENSE
 🚀 **Start now:**
 1. Clone the repo
 2. `npm install`
-3. Run `npm run test:all` (11 edge cases pass)
+3. Run `npm test` (build + offline security regression tests)
 4. Integrate the SDK into your app
 
 📖 **Learn more:**
 - [RULES.md](./RULES.md) — Detailed rule specifications
 - [SECURITY.md](./SECURITY.md) — Threat model & guarantees
-- CLI: `npm run cli`
+- CLI: `npx zkesdk --help`
 
 🤝 **Questions?**
 - File an issue 
