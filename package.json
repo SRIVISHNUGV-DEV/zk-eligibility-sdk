@@ -11,7 +11,7 @@
     }
   },
   "bin": {
-    "zkesdk": "dist/cli/index.js"
+    "zke": "dist/cli/index.js"
   },
   "files": [
     "dist",
