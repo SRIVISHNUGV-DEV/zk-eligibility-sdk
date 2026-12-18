@@ -24,6 +24,13 @@ the RPC queries used to build the witness are visible to the RPC
 provider, and circuit inputs are private, so a proof alone does not
 bind to a wallet or threshold (see SECURITY.md).
 
+Outbound transaction count is the account nonce: transactions sent by
+the wallet, contract calls included, internal transfers excluded.
+First/last outbound blocks are the blocks where the nonce first
+reached 1 and its current value. These semantics are identical across
+supported RPC providers; first/last lookups require archive state
+access on the provider plan.
+
 ### Rule Identifiers (Rule IDs)
 
 Each rule has a canonical `RuleId` (string) used throughout the SDK and by on-chain gates. On-chain contracts expect a `bytes32` identifier computed as `keccak256(utf8(ruleName))`. The SDK exposes a helper `makeRuleId(name)` in `src/sdk/eth.ts` that computes the same value. Example canonical names:
