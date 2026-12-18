@@ -15,8 +15,6 @@ node dist/cli/index.js list-rules
 
 ## Ground rules
 
-- **Never commit compiled output under `src/`** (`.js`, `.d.ts`, maps).
-  `dist/` is built, not committed.
 - **Circuit changes are breaking.** Changing a `.circom` file requires
   recompiling wasm/zkey/verification key, regenerating the Solidity
   verifier, updating `src/circuits/manifest.json` hashes, and calling
