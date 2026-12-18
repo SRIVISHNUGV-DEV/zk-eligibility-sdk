@@ -12,7 +12,7 @@ template TokenHold() {
 
     signal output isValid;
 
-    signal min-valid_block;
+    signal min_valid_block;
 
     min_valid_block <== first_token_tx_block + min_hold_blocks;
 
