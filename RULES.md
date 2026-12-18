@@ -77,7 +77,7 @@ if (result.isValid) {
 
 ### EXAMPLE CLI USAGE
 
-npx zkesdk prove WALLET_AGE 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 "{\"thresholdBlock\": 1000000}"
+npx zke prove WALLET_AGE 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 "{\"thresholdBlock\": 1000000}"
 
 ### What Is Hidden
 - ✅ Exact wallet creation time
@@ -157,7 +157,7 @@ if (result.isValid) {
 
 ### EXAMPLE CLI USAGE
 
-npx zkesdk prove MIN_ACTIVITY 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{"minTx":10}'
+npx zke prove MIN_ACTIVITY 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{"minTx":10}'
 
 ### Use Cases
 
@@ -226,7 +226,7 @@ if (result.isValid) {
 
 ### EXAMPLE CLI USAGE
 
-npx zkesdk prove COOLDOWN 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{"cooldownBlocks":50000}'
+npx zke prove COOLDOWN 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{"cooldownBlocks":50000}'
 
 ### Use Cases
 
@@ -297,7 +297,7 @@ if (result.isValid) {
 
 ### EXAMPLE CLI USAGE
 
-npx zkesdk prove TOKEN_HOLD 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{"tokenAddress":"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48","minHoldBlocks":100000}'
+npx zke prove TOKEN_HOLD 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{"tokenAddress":"0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48","minHoldBlocks":100000}'
 
 ### Use Cases
 
@@ -368,7 +368,7 @@ if (result.classId !== undefined) {
 
 ### EXAMPLE CLI USAGE 
 
-npx zkesdk prove ACTIVITY_CLASS 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{}'
+npx zke prove ACTIVITY_CLASS 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 '{}'
 
 ### Use Cases
 
