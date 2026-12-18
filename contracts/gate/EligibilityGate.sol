@@ -5,12 +5,25 @@ pragma solidity ^0.8.3;
  * @title IZKVerifier
  * @notice Standard interface implemented by all Groth16 verifier contracts
  */
-interface IZKVerifier {
+/// @dev Generated Groth16 verifiers expose fixed-size public-signal
+///      arrays (uint256[1] for boolean rules, uint256[4] for
+///      ACTIVITY_CLASS). A dynamic uint256[] interface has a different
+///      selector and cannot call them, so dispatch by length.
+interface IZKVerifier1 {
     function verifyProof(
         uint256[2] calldata a,
         uint256[2][2] calldata b,
         uint256[2] calldata c,
-        uint256[] calldata publicSignals
+        uint256[1] calldata publicSignals
+    ) external view returns (bool);
+}
+
+interface IZKVerifier4 {
+    function verifyProof(
+        uint256[2] calldata a,
+        uint256[2][2] calldata b,
+        uint256[2] calldata c,
+        uint256[4] calldata publicSignals
     ) external view returns (bool);
 }
 
@@ -101,7 +114,7 @@ contract EligibilityGate {
      * @param verifier Address of Groth16 verifier
      */
     function setVerifier(bytes32 ruleId, address verifier) external onlyOwner {
-        if (verifier == address(0)) revert ZeroAddress();
+        if (verifier == address(0) || verifier.code.length == 0) revert ZeroAddress();
 
         verifiers[ruleId] = verifier;
         emit VerifierSet(ruleId, verifier);
@@ -161,12 +174,23 @@ contract EligibilityGate {
         address verifier = verifiers[ruleId];
         if (verifier == address(0)) revert VerifierNotSet(ruleId);
 
-        bool ok = IZKVerifier(verifier).verifyProof(
-            proof.a,
-            proof.b,
-            proof.c,
-            publicSignals
-        );
+        bool ok;
+        if (publicSignals.length == 1) {
+            ok = IZKVerifier1(verifier).verifyProof(
+                proof.a,
+                proof.b,
+                proof.c,
+                [publicSignals[0]]
+            );
+        } else {
+            // _signalsAssertEligibility has already enforced length 4.
+            ok = IZKVerifier4(verifier).verifyProof(
+                proof.a,
+                proof.b,
+                proof.c,
+                [publicSignals[0], publicSignals[1], publicSignals[2], publicSignals[3]]
+            );
+        }
 
         // Replay protections are enforced for valid proofs only.
         if (ok) {
