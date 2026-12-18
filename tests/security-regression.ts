@@ -13,6 +13,7 @@ import { executeRule } from "../src/sdk/executeRule";
 import { generateZKProof } from "../src/zk/generateProof";
 import { verifyCommand } from "../src/cli/commands/verify";
 import { ZKEligibilitySDK } from "../src/sdk/ZKEligibilitySDK";
+import { createInfuraProvider } from "../src/providers/infura";
 
 async function testInvalidTokenAddressRejected(): Promise<void> {
   const res = await proveTokenHold("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", {
@@ -181,6 +182,49 @@ async function testOnboardMissingParamsDoesNotThrow(): Promise<void> {
   assert.equal(result.failedRules.length, 5);
 }
 
+
+async function testInfuraProviderOffline(): Promise<void> {
+  // Wallet sent txs in blocks 100, 250, 900; latest block 1000.
+  const txBlocks = [100, 250, 900];
+  const fetchFn = (async (_url: string, init: any) => {
+    const { method, params } = JSON.parse(init.body);
+    let result: any;
+    if (method === "eth_blockNumber") result = "0x3e8";
+    else if (method === "eth_getTransactionCount") {
+      const tag = params[1];
+      const block = tag === "latest" ? 1000 : parseInt(tag, 16);
+      result = "0x" + txBlocks.filter((b) => b <= block).length.toString(16);
+    } else if (method === "eth_getLogs") {
+      const from = parseInt(params[0].fromBlock, 16);
+      const to = parseInt(params[0].toBlock, 16);
+      result = from <= 42 && 42 <= to && params[0].topics.length === 3
+        ? [{ blockNumber: "0x2a" }] : [];
+    } else throw new Error("unexpected method " + method);
+    return { ok: true, status: 200, json: async () => ({ jsonrpc: "2.0", id: 1, result }) };
+  }) as any;
+  const provider = createInfuraProvider({ apiKey: "test-key-123", fetchFn });
+  const wallet = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045";
+  assert.equal(await provider.getCurrentBlock(1), 1000);
+  assert.equal(await provider.getTotalOutboundTxCount(wallet, 1), 3);
+  assert.equal(await provider.getFirstOutboundTxBlock(wallet, 1), 100);
+  assert.equal(await provider.getLastOutboundTxBlock(wallet, 1), 900);
+  assert.equal(
+    await provider.getFirstTokenTransferInBlock(wallet, "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", 1),
+    42
+  );
+  assert.equal(await provider.getTotalOutboundTxCount("not-an-address", 1), null);
+  await assert.rejects(() => provider.getCurrentBlock(999), /RPC_ERROR/);
+
+  const failing = createInfuraProvider({
+    apiKey: "test-key-123",
+    fetchFn: (async () => ({
+      ok: true, status: 200,
+      json: async () => ({ jsonrpc: "2.0", id: 1, error: { message: "missing trie node" } }),
+    })) as any,
+  });
+  await assert.rejects(() => failing.getCurrentBlock(1), /RPC_ERROR.*missing trie node/);
+}
+
 async function main(): Promise<void> {
   await testInvalidTokenAddressRejected();
   await testSubmitCommandRejectsInvalidNonceAndExpiry();
@@ -194,6 +238,7 @@ async function main(): Promise<void> {
   await testProveAndVerifyAllRulesOffline();
   await testCliVerifyRejectsFalseStatementProof();
   await testOnboardMissingParamsDoesNotThrow();
+  await testInfuraProviderOffline();
   console.log("security-regression: all checks passed");
   process.exit(0);
 }
